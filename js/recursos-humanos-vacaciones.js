@@ -91,6 +91,9 @@
     let editingRequestId =
         null;
 
+    // GG_RH_YO_V2
+    let rvMode="range", rvLoose=new Set(), rvExpanded=new Set();
+
 
     let selectedStartDate =
         null;
@@ -111,6 +114,168 @@
             todayISO()
         );
 
+
+function rvArrangeModal() {
+  const modal = $('vacationManagerModal');
+
+  const body = modal.querySelector(
+    '.module-modal-body'
+  );
+
+  const calendar = $('rvEmployeeCalendar');
+
+  const registered = modal.querySelector(
+    '.rv-request-section'
+  );
+
+  const footer = modal.querySelector(
+    '.module-modal-footer'
+  );
+
+  if (!body || !calendar || !registered || !footer) {
+    throw Error(
+      'El modal de vacaciones cambió: revisar estructura'
+    );
+  }
+
+  body.insertBefore(registered, calendar);
+
+  const modes = document.createElement('div');
+  modes.className = 'rv-v2-modes';
+
+  modes.innerHTML = `
+    <span>SELECCIÓN DE VACACIONES</span>
+
+    <div class="rv-v2-modebuttons">
+      <button id="rvModeRange" type="button">
+        Periodo seguido
+      </button>
+
+      <button id="rvModeMultiple" type="button">
+        Días sueltos
+      </button>
+    </div>
+
+    <p>
+      En días sueltos, un clic agrega y otro lo quita.
+      Los domingos no descuentan días.
+    </p>
+  `;
+
+  body.insertBefore(modes, calendar);
+
+  const actions = document.createElement('div');
+  actions.className = 'rv-v2-actions';
+
+  actions.append(
+    $('rvCancelEdit'),
+    $('rvSaveVacation')
+  );
+
+  body.insertBefore(actions, calendar);
+
+  footer.remove();
+
+  rvPaintMode();
+}
+
+function rvPaintMode() {
+  const a = $('rvModeRange');
+  const b = $('rvModeMultiple');
+
+  if (!a || !b) return;
+
+  a.classList.toggle(
+    'active',
+    rvMode === 'range'
+  );
+
+  b.classList.toggle(
+    'active',
+    rvMode === 'multi'
+  );
+
+  a.setAttribute(
+    'aria-pressed',
+    String(rvMode === 'range')
+  );
+
+  b.setAttribute(
+    'aria-pressed',
+    String(rvMode === 'multi')
+  );
+}
+
+function rvSwitch(mode) {
+  if (mode === rvMode) return;
+
+  const dates = getSelectedVacationDates();
+
+  if (mode === 'multi') {
+    rvLoose = new Set(dates);
+    rvMode = 'multi';
+  } else {
+    const contiguous = dates.length
+      ? getWorkingDatesBetween(
+          dates[0],
+          dates[dates.length - 1]
+        )
+      : [];
+
+    rvMode = 'range';
+    rvLoose.clear();
+
+    if (
+      dates.length &&
+      dates.length === contiguous.length &&
+      dates.every((d, i) => d === contiguous[i])
+    ) {
+      selectedStartDate = dates[0];
+      selectedEndDate =
+        dates.length > 1
+          ? dates[dates.length - 1]
+          : null;
+    } else {
+      selectedStartDate = null;
+      selectedEndDate = null;
+
+      $('rvVacationMessage').textContent =
+        'Selección limpiada para no añadir días intermedios por error.';
+    }
+  }
+
+  renderEmployeeCalendar();
+  updateSelectionLabel();
+}
+
+function rvDatesLabel(request) {
+  const days = vacationDays
+    .filter(d => d.request_id === request.id)
+    .map(d => d.vacation_date)
+    .sort();
+
+  if (!days.length) {
+    return formatDateRange(
+      request.start_date,
+      request.end_date
+    );
+  }
+
+  const continuous = getWorkingDatesBetween(
+    request.start_date,
+    request.end_date
+  );
+
+  return (
+    days.length === continuous.length &&
+    days.every((d, i) => d === continuous[i])
+  )
+    ? formatDateRange(
+        request.start_date,
+        request.end_date
+      )
+    : days.map(formatShortDate).join(' · ');
+}
 
     // =====================================================
     // START
@@ -535,6 +700,7 @@
             .appendChild(
                 modal
             );
+        rvArrangeModal();
 
     }
 
@@ -544,6 +710,32 @@
     // =====================================================
 
     function bindVacationEvents() {
+        $('rvModeRange').addEventListener(
+          'click', () => rvSwitch('range')
+        );
+
+        $('rvModeMultiple').addEventListener(
+          'click', () => rvSwitch('multi')
+        );
+
+        $('rvUpcoming').addEventListener('click', e => {
+          const manage = e.target.closest('[data-rv-manage]');
+
+          if (manage) {
+            openVacationManager(manage.dataset.rvManage);
+            return;
+          }
+
+          const toggle = e.target.closest('[data-rv-expand]');
+          if (!toggle) return;
+
+          const id = toggle.dataset.rvExpand;
+
+          if (rvExpanded.has(id)) rvExpanded.delete(id);
+          else rvExpanded.add(id);
+
+          renderUpcomingVacations();
+        });
 
 
         $("rvSearch")
@@ -1171,149 +1363,139 @@
     // UPCOMING
     // =====================================================
 
-    function renderUpcomingVacations() {
-
-
-        const today =
-            todayISO();
-
-
-        const upcoming =
-            vacationRequests
-
-                .filter(
-                    request =>
-                        request.start_date >=
-                        today
-                )
-
-                .sort(
-                    (
-                        a,
-                        b
-                    ) =>
-                        a.start_date
-                            .localeCompare(
-                                b.start_date
-                            )
-                )
-
-                .slice(
-                    0,
-                    10
-                );
-
-
-        if (
-            !upcoming.length
-        ) {
-
-            $("rvUpcoming")
-                .innerHTML = `
-
-                    <div class="rv-upcoming-empty">
-                        No hay vacaciones próximas registradas.
-                    </div>
-
-                `;
-
-
-            return;
-
-        }
-
-
-        $("rvUpcoming")
-            .innerHTML =
-            upcoming
-                .map(
-                    request => {
-
-
-                        const employee =
-                            getEmployee(
-                                request.employee_id
-                            );
-
-
-                        if (
-                            !employee
-                        ) {
-
-                            return "";
-
-                        }
-
-
-                        const position =
-                            getPosition(
-                                employee.position_id
-                            );
-
-
-                        return `
-
-                            <article
-                                class="rv-upcoming-card"
-                                style="
-                                    --employee-label:
-                                    ${
-                                        employee.label_color
-                                        ||
-                                        "#5F87B8"
-                                    }
-                                "
-                            >
-
-                                <strong>
-                                    ${escapeHtml(
-                                        employee.full_name
-                                    )}
-                                </strong>
-
-                                <p>
-                                    ${
-                                        escapeHtml(
-                                            position?.name
-                                            ||
-                                            "Sin puesto"
-                                        )
-                                    }
-                                </p>
-
-                                <span class="rv-upcoming-date">
-                                    ${formatDateRange(
-                                        request.start_date,
-                                        request.end_date
-                                    )}
-                                </span>
-
-                                <span class="rv-upcoming-days">
-                                    ${
-                                        request.days_count
-                                    }
-                                    ${
-                                        request.days_count ===
-                                        1
-                                            ?
-                                            "día"
-                                            :
-                                            "días"
-                                    }
-                                </span>
-
-                            </article>
-
-                        `;
-
-                    }
-                )
-                .join(
-                    ""
-                );
-
-    }
-
+    function renderUpcomingVacations() {
+  const today = todayISO();
+  const groups = new Map();
+
+  function add(employee, request, dates) {
+    if (!employee || !dates.length) return;
+
+    if (!groups.has(employee.id)) {
+      groups.set(employee.id, {
+        employee,
+        entries: new Map()
+      });
+    }
+
+    const group = groups.get(employee.id);
+
+    group.entries.set(request.id, {
+      request,
+      dates: [...new Set(dates)].sort()
+    });
+  }
+
+  for (const request of vacationRequests) {
+    if (!request || request.end_date < today) continue;
+
+    const employee = getEmployee(request.employee_id);
+
+    const dates = vacationDays
+      .filter(d =>
+        d.request_id === request.id &&
+        d.vacation_date >= today
+      )
+      .map(d => d.vacation_date);
+
+    // Compatibilidad con registros antiguos.
+    const hasAny = vacationDays.some(
+      d => d.request_id === request.id
+    );
+
+    add(
+      employee,
+      request,
+      hasAny
+        ? dates
+        : getWorkingDatesBetween(
+            request.start_date,
+            request.end_date
+          ).filter(d => d >= today)
+    );
+  }
+
+  const list = [...groups.values()]
+    .filter(g => g.entries.size)
+    .map(g => {
+      g.items = [...g.entries.values()]
+        .sort((a, b) =>
+          a.dates[0].localeCompare(b.dates[0])
+        );
+
+      g.days = [
+        ...new Set(
+          g.items.flatMap(item => item.dates)
+        )
+      ].sort();
+
+      return g;
+    })
+    .sort((a, b) =>
+      a.days[0].localeCompare(b.days[0])
+    );
+
+  $('rvUpcoming').innerHTML = list.length
+    ? list.map(g => {
+        const e = g.employee;
+        const p = getPosition(e.position_id);
+        const open = rvExpanded.has(e.id);
+
+        return `
+          <article
+            class="rv-v2-person"
+            style="--employee-label:${escapeHtml(
+              e.label_color || '#5F87B8'
+            )}"
+          >
+            <button
+              type="button"
+              class="rv-v2-expand"
+              data-rv-expand="${e.id}"
+              aria-expanded="${open}"
+            >
+              <span class="rv-v2-name">
+                <strong>${escapeHtml(e.full_name)}</strong>
+                <small>${escapeHtml(
+                  p?.name || 'Sin puesto'
+                )}</small>
+              </span>
+
+              <span class="rv-v2-count">
+                ${g.days.length} día(s) ·
+                ${g.items.length} registro(s)
+              </span>
+
+              <b>${open ? '−' : '+'}</b>
+            </button>
+
+            <div class="rv-v2-details" ${open ? '' : 'hidden'}>
+              ${g.items.map(item => `
+                <div class="rv-v2-entry">
+                  <strong>
+                    ${item.dates.map(formatShortDate).join(' · ')}
+                  </strong>
+                  <small>
+                    ${item.dates.length} día(s) ·
+                    ${escapeHtml(
+                      item.request.notes || 'Sin comentarios'
+                    )}
+                  </small>
+                </div>
+              `).join('')}
+
+              <button
+                type="button"
+                data-rv-manage="${e.id}"
+                class="rv-v2-open"
+              >
+                Administrar vacaciones →
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('')
+    : '<div class="rv-upcoming-empty">No hay vacaciones próximas registradas.</div>';
+}
 
     // =====================================================
     // EMPLOYEE CARDS
@@ -1744,6 +1926,8 @@
     function openVacationManager(
         employeeId
     ) {
+        rvMode = 'range';
+        rvLoose.clear();
 
 
         selectedEmployeeId =
@@ -2401,6 +2585,18 @@
     function selectVacationDate(
         date
     ) {
+        if (rvMode === 'multi') {
+          if (!WORKING_DAYS.has(parseISODate(date).getDay())) {
+            return;
+          }
+
+          if (rvLoose.has(date)) rvLoose.delete(date);
+          else rvLoose.add(date);
+
+          renderEmployeeCalendar();
+          updateSelectionLabel();
+          return;
+        }
 
 
         if (
@@ -2457,6 +2653,7 @@
 
 
     function clearVacationSelection() {
+        rvLoose.clear();
 
 
         selectedStartDate =
@@ -2494,6 +2691,7 @@
 
 
     function resetVacationEditor() {
+        rvMode = 'range';
 
 
         clearVacationSelection();
@@ -2506,6 +2704,7 @@
     // El cálculo descontable sigue siendo
     // lunes a sábado (nunca domingos).
     function getCalendarRangeDates() {
+      if (rvMode === 'multi') return [...rvLoose];
       if (!selectedStartDate) return [];
 
       const end =
@@ -2523,6 +2722,13 @@
     }
 
     function getSelectedVacationDates() {
+        if (rvMode === 'multi') {
+          return [...rvLoose]
+            .sort()
+            .filter(d => WORKING_DAYS.has(
+              parseISODate(d).getDay()
+            ));
+        }
 
 
         if (
@@ -2549,6 +2755,17 @@
 
 
     function updateSelectionLabel() {
+        rvPaintMode();
+
+        if (rvMode === 'multi') {
+          const days = getSelectedVacationDates();
+
+          $('rvSelectionLabel').textContent = days.length
+            ? days.length + ' días seleccionados (no consecutivos)'
+            : 'Pulsa cada día para incluirlo o quitarlo';
+
+          return;
+        }
 
 
         const selected =
@@ -2687,23 +2904,34 @@
             );
 
 
-        if (
-            ledger.unallocatedDates
-                .length
-        ) {
+        const activeIds = new Set(
+          vacationRequests.map(r => r.id)
+        );
 
-            showVacationMessage(
+        const duplicates = selectedDates.filter(d =>
+          vacationDays.some(x =>
+            x.employee_id === employee.id &&
+            activeIds.has(x.request_id) &&
+            x.request_id !== editingRequestId &&
+            x.vacation_date === d
+          )
+        );
 
-                `El periodo seleccionado excede los días disponibles. ` +
-
-                `${ledger.unallocatedDates.length} día(s) no pueden cargarse a ningún periodo vigente.`
-
-            );
-
-            return;
-
+        if (duplicates.length) {
+          showVacationMessage(
+            'Fechas ya registradas: ' +
+            duplicates.map(formatShortDate).join(', ')
+          );
+          return;
         }
 
+        if (ledger.unallocatedDates.length) {
+          console.warn(
+            '[RH] Validación local no coincide; se consultará a Supabase',
+            employee.payroll_number,
+            ledger.unallocatedDates
+          );
+        }
 
         const saveButton =
             $("rvSaveVacation");
@@ -2758,7 +2986,57 @@
             }
 
 
-            await reloadVacationRecords();
+            const existingBefore = new Set(
+              vacationDays
+                .filter(d =>
+                  d.employee_id === employee.id &&
+                  activeIds.has(d.request_id) &&
+                  d.request_id !== editingRequestId
+                )
+                .map(d => d.vacation_date)
+            );
+
+            const expected = new Set([
+              ...existingBefore,
+              ...selectedDates
+            ]);
+
+            try {
+              await reloadVacationRecords();
+            } catch (refreshError) {
+              showVacationMessage(
+                'La solicitud se guardó, pero no se pudo refrescar ' +
+                'la lista. Recarga la página antes de intentar otra vez: ' +
+                refreshError.message
+              );
+              return;
+            }
+
+            const activeAfter = new Set(
+              vacationRequests.map(r => r.id)
+            );
+
+            const actual = new Set(
+              vacationDays
+                .filter(d =>
+                  d.employee_id === employee.id &&
+                  activeAfter.has(d.request_id)
+                )
+                .map(d => d.vacation_date)
+            );
+
+            if (
+              actual.size !== expected.size ||
+              [...actual].some(d => !expected.has(d))
+            ) {
+              showVacationMessage(
+                'ALERTA: la base registró fechas distintas a las ' +
+                'seleccionadas. No intentes guardar de nuevo. ' +
+                'Revisa las vacaciones registradas de este empleado.'
+              );
+              renderEverything();
+              return;
+            }
 
 
             clearVacationSelection();
@@ -2855,10 +3133,7 @@
 
                                 <strong>
                                     ${
-                                        formatDateRange(
-                                            request.start_date,
-                                            request.end_date
-                                        )
+                                        rvDatesLabel(request)
                                     }
                                     ·
                                     ${
@@ -2953,6 +3228,30 @@
 
         selectedEndDate =
             request.end_date;
+
+        const exact = vacationDays
+          .filter(d => d.request_id === request.id)
+          .map(d => d.vacation_date)
+          .sort();
+
+        const range = getWorkingDatesBetween(
+          request.start_date,
+          request.end_date
+        );
+
+        if (
+          exact.length &&
+          (
+            exact.length !== range.length ||
+            exact.some((d, i) => d !== range[i])
+          )
+        ) {
+          rvMode = 'multi';
+          rvLoose = new Set(exact);
+        } else {
+          rvMode = 'range';
+          rvLoose.clear();
+        }
 
 
         $("rvNotes")
@@ -3154,6 +3453,16 @@
 
         }
 
+
+        if (requestsResult.error || daysResult.error) {
+          throw Error(
+            'No pude verificar el guardado: ' +
+            (
+              requestsResult.error?.message ||
+              daysResult.error?.message
+            )
+          );
+        }
 
         vacationRequests =
             requestsResult.data

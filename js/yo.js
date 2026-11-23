@@ -767,43 +767,104 @@ function renderAuthorizedVacations() {
     // NOTIFICATIONS
     // =====================================================
 
-    function renderNotifications() {
-
-
-        const badge =
-            $("yoNotificationBadge");
-
-
-        const unread =
-            notifications.length;
-
-
-        badge.textContent =
-            unread;
-
-
-        badge.classList
-            .toggle(
-                "empty",
-                unread ===
-                0
-            );
-
-
-        if (
-            !notifications.length
-        ) {
-
-            return;
-
-        }
-
-
-        // Cuando hagamos la pestaña de Noticias RH,
-        // aquí renderizaremos las publicaciones.
-
-    }
-
+    function renderNotifications() {
+  const list = Array.isArray(notifications)
+    ? notifications
+    : [];
+
+  const countField =
+    dashboard?.unread_count ??
+    dashboard?.notification_unread_count ??
+    dashboard?.notifications_unread_count;
+
+  const pending = list.filter(
+    n => n && (
+      typeof n !== 'object' ||
+      (
+        n.read_at == null &&
+        n.is_read !== true &&
+        n.read !== true
+      )
+    )
+  );
+
+  const unread = (
+    countField != null &&
+    Number.isFinite(Number(countField))
+  )
+    ? Math.max(0, Number(countField))
+    : pending.length;
+
+  const badge = $('yoNotificationBadge');
+  const button = $('yoNotificationButton');
+  const panel = $('yoNotificationsList');
+
+  badge.textContent = unread > 99
+    ? '99+'
+    : String(unread);
+
+  badge.classList.toggle(
+    'empty',
+    unread === 0
+  );
+
+  button.setAttribute(
+    'aria-label',
+    'Notificaciones: ' + unread + ' sin leer'
+  );
+
+  if (!panel) return;
+
+  const escape = s =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[c])
+    );
+
+  panel.innerHTML = list.length
+    ? list.slice(0, 50).map(row => {
+        const n = row && typeof row === 'object'
+          ? row
+          : {title: String(row)};
+
+        return `
+          <div class="rv-v2-yo-notice ${
+            n.read_at || n.is_read === true
+              ? 'read'
+              : ''
+          }">
+            <strong>
+              ${escape(
+                n.title ||
+                n.subject ||
+                n.message ||
+                'Notificación'
+              )}
+            </strong>
+
+            ${
+              n.body || n.description
+                ? `<p>${escape(
+                    n.body || n.description
+                  )}</p>`
+                : ''
+            }
+          </div>
+        `;
+      }).join('')
+    : `
+        <div class="yo-notifications-empty">
+          <strong>Todo al día</strong>
+          <p>Sin notificaciones por mostrar.</p>
+        </div>
+      `;
+}
 
     // =====================================================
     // VACATION LEDGER

@@ -1,0 +1,221 @@
+
+/* GG_RH_YO_V2: RH vacaciones y campanita YO */
+
+.rv-upcoming-grid {
+  grid-template-columns:
+    repeat(auto-fit,minmax(min(100%,230px),1fr));
+  max-height:490px;
+  overflow:auto;
+  align-items:start;
+  padding:4px 2px 12px;
+}
+
+.rv-v2-person {
+  border:1px solid #8bb1d04d;
+  background:linear-gradient(
+    140deg,#26384a70,#111e2ab8
+  );
+  border-radius:14px;
+  overflow:hidden;
+  min-width:0;
+}
+
+.rv-v2-expand {
+  background:transparent;
+  border:0;
+  padding:15px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  text-align:left;
+  color:#e7f4ff;
+  cursor:pointer;
+}
+
+.rv-v2-name {
+  display:grid;
+  gap:5px;
+  flex:1;
+  min-width:0;
+}
+
+.rv-v2-name strong {
+  font-size:12px;
+  line-height:1.4;
+  white-space:normal;
+}
+
+.rv-v2-name small {
+  font-size:10px;
+  color:#a4b6c6;
+}
+
+.rv-v2-count {
+  color:#95cce8;
+  font-size:10px;
+  white-space:nowrap;
+}
+
+.rv-v2-expand b {
+  font-size:18px;
+}
+
+.rv-v2-details {
+  border-top:1px solid #8bb1d044;
+  padding:12px;
+  display:grid;
+  gap:10px;
+}
+
+.rv-v2-details[hidden] {
+  display:none;
+}
+
+.rv-v2-entry {
+  display:grid;
+  gap:5px;
+  padding:10px;
+  background:#ffffff09;
+  border-radius:9px;
+}
+
+.rv-v2-entry strong {
+  font-size:11px;
+  line-height:1.65;
+  color:#d8effe;
+}
+
+.rv-v2-entry small {
+  font-size:10px;
+  color:#aebdcc;
+}
+
+.rv-v2-open {
+  border:1px solid #6baed66b;
+  background:#3b7a9f32;
+  color:#c0e7ff;
+  padding:11px;
+  border-radius:10px;
+  cursor:pointer;
+  font-size:11px;
+}
+
+#vacationManagerModal .rv-request-section {
+  margin:12px 0;
+  max-height:220px;
+  overflow:auto;
+  padding:12px;
+  border-radius:14px;
+  border:1px solid #8bb1d036;
+}
+
+.rv-v2-modes {
+  margin:15px 0 7px;
+}
+
+.rv-v2-modes > span {
+  font-size:10px;
+  font-weight:850;
+  letter-spacing:.1em;
+  color:#93b5cd;
+}
+
+.rv-v2-modebuttons {
+  display:flex;
+  gap:9px;
+  flex-wrap:wrap;
+  margin:10px 0;
+}
+
+.rv-v2-modebuttons button {
+  background:#ffffff0d;
+  color:#aabecb;
+  border:1px solid #7c9ca35e;
+  border-radius:10px;
+  padding:11px 15px;
+  cursor:pointer;
+  font-size:12px;
+  font-weight:750;
+}
+
+.rv-v2-modebuttons button.active {
+  background:#367db0;
+  color:white;
+  border-color:#77bce9;
+}
+
+.rv-v2-modes p {
+  font-size:11px;
+  line-height:1.5;
+  color:#8eaabf;
+  margin:2px 0;
+}
+
+.rv-v2-actions {
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  flex-wrap:wrap;
+  padding:12px;
+  background:#ffffff0b;
+  border:1px solid #87a8be3a;
+  border-radius:13px;
+  margin:10px 0;
+}
+
+.rv-v2-actions button {
+  min-height:42px;
+  font-size:12px;
+}
+
+#vacationManagerModal .rv-day.selected {
+  outline:2px solid #6fb6ef;
+  outline-offset:-2px;
+  box-shadow:inset 0 0 0 1px #b4e2ff85;
+}
+
+.yo-notification-badge {
+  font-size:11px!important;
+  font-weight:850!important;
+  min-width:20px!important;
+  height:20px!important;
+  padding:0 4px!important;
+  right:-7px!important;
+  top:-7px!important;
+  z-index:5!important;
+  line-height:1!important;
+}
+
+.rv-v2-yo-notice {
+  padding:11px 15px;
+  border-bottom:1px solid #ffffff15;
+  display:grid;
+  gap:4px;
+}
+
+.rv-v2-yo-notice strong {
+  font-size:12px;
+  color:#e4f0fa;
+}
+
+.rv-v2-yo-notice p {
+  font-size:11px;
+  line-height:1.5;
+  color:#aab8c8;
+  margin:0;
+}
+
+.rv-v2-yo-notice.read {
+  opacity:.65;
+}
+
+@media(max-width:620px) {
+  .rv-upcoming-grid {
+    grid-template-columns:1fr;
+  }
+
+  .rv-v2-actions button {
+    flex:1;
+  }
+}
