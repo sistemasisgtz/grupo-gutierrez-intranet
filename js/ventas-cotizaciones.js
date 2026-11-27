@@ -786,30 +786,7 @@ function openQuoteForm(base=null,items=[],copy=false){
                 </div>
 
 
-                <!-- GG_QUOTE_DELIVERY_V1 -->
-
-                <div class="gg-q-default-delivery sales-field">
-                    <label for="salesQDefaultDelivery">
-                        Tiempo de entrega por default
-                        <small>(opcional · días)</small>
-                    </label>
-
-                    <input
-                        id="salesQDefaultDelivery"
-                        type="number"
-                        min="1"
-                        max="3650"
-                        step="1"
-                        inputmode="numeric"
-                        placeholder="Ej. 5"
-                        value="${base?.delivery_default_days??''}"
-                    >
-
-                    <small>
-                        Se aplica a las partidas nuevas
-                        y a las que no hayas personalizado.
-                    </small>
-                </div>
+                <!-- Plazos opcionales por partida · GG_VENTAS_2026_V2 -->
 
                 <div class="sales-lines-head">
 
@@ -874,27 +851,6 @@ function openQuoteForm(base=null,items=[],copy=false){
             };
 
             root.querySelector("#salesQAddLine").onclick=()=>addLine();
-
-            root.querySelector("#salesQDefaultDelivery")
-                .addEventListener("input", e => {
-
-                    const days = e.target.value.trim();
-
-                    root.querySelectorAll(
-                        "#salesQItems .sales-line"
-                    ).forEach(row => {
-
-                        if (
-                            row.dataset.deliveryManual !== "1"
-                        ) {
-                            row.querySelector(
-                                "[data-q-delivery]"
-                            ).value = days;
-                        }
-
-                    });
-
-                });
 
             root.querySelector("#salesQItems").onclick=lineClick;
 
@@ -1055,22 +1011,8 @@ function addLine(item={}){
     const unit=item.unit_text||"";
     const currency=item.currency||"M.N.";
 
-    const generalDays=document
-        .getElementById("salesQDefaultDelivery")
-        ?.value.trim()||"";
-
-    const savedDays=Object.prototype
-        .hasOwnProperty.call(item,"delivery_days");
-
-    const initialDays=savedDays
-        ?(item.delivery_days??"")
-        :generalDays;
-
-    const manualDays=
-        savedDays &&
-        String(initialDays)!==generalDays
-            ?"1"
-            :"0";
+    const initialDays=item.delivery_days??"";
+    const enabled=initialDays!=="" && initialDays!==null;
 
     host.insertAdjacentHTML(
         "beforeend",
@@ -1079,7 +1021,7 @@ function addLine(item={}){
                 class="sales-line"
                 data-item-id="${item.id||""}"
                 data-product-id="${item.product_id||""}"
-                data-delivery-manual="${manualDays}"
+                data-delivery-manual="1"
             >
 
                 <button
@@ -1168,32 +1110,17 @@ function addLine(item={}){
                     −
                 </button>
 
-                <div class="gg-q-line-delivery">
-
-                    <label>
-                        Tiempo de entrega
-                        <small>(días · opcional)</small>
-
-                        <input
-                            data-q-delivery
-                            type="number"
-                            min="1"
-                            max="3650"
-                            step="1"
-                            inputmode="numeric"
-                            placeholder="Sin especificar"
-                            value="${s.escapeHtml(String(initialDays))}"
-                        >
+                <div class="gg-q-line-delivery gg-v2-delivery">
+                    <label class="gg-v2-check">
+                        <input type="checkbox" data-q-delivery-enabled ${enabled?'checked':''}>
+                        <span>Esta partida tiene tiempo de entrega</span>
                     </label>
-
-                    <button
-                        type="button"
-                        class="gg-q-inherit"
-                        data-q-use-default
-                    >
-                        ↺ Usar default
-                    </button>
-
+                    <label class="gg-v2-days" ${enabled?'':'hidden'}>
+                        <span>Días de entrega</span>
+                        <input data-q-delivery type="number" min="1" max="3650"
+                            step="1" inputmode="numeric" placeholder="Ej. 5"
+                            value="${s.escapeHtml(String(initialDays))}" ${enabled?'':'disabled'}>
+                    </label>
                 </div>
 
             </div>
@@ -1211,18 +1138,6 @@ function lineClick(event){
     const row=event.target.closest(".sales-line");
 
     if(!row)return;
-
-    if(event.target.closest("[data-q-use-default]")){
-
-        row.dataset.deliveryManual="0";
-
-        row.querySelector("[data-q-delivery]").value=
-            document.getElementById(
-                "salesQDefaultDelivery"
-            )?.value.trim()||"";
-
-        return;
-    }
 
     if(event.target.closest("[data-remove-line]")){
         if(
@@ -1257,10 +1172,16 @@ function lineInput(event){
 
     if(row){
 
-        if(event.target.matches("[data-q-delivery]")){
-            row.dataset.deliveryManual="1";
+        if(event.target.matches("[data-q-delivery-enabled]")){
+            const checked=event.target.checked;
+            const input=row.querySelector("[data-q-delivery]");
+            const box=row.querySelector(".gg-v2-days");
+            input.disabled=!checked;
+            if(!checked)input.value="";
+            box.hidden=!checked;
             return;
         }
+        if(event.target.matches("[data-q-delivery]")) return;
 
         calcLine(row);
         renderTotals();
@@ -1808,9 +1729,7 @@ async function saveQuote(event,id){
         return;
     }
 
-    const defaultDays=ggQuoteDays(
-        value("salesQDefaultDelivery")
-    );
+    const defaultDays=null; // Sin días generales. Solo partidas elegidas.
 
     const deliveryLines=[
         ...document.querySelectorAll(

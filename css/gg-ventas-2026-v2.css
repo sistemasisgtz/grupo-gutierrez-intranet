@@ -1,0 +1,22 @@
+/* GG_VENTAS_2026_V2 · Complemento visual Ventas */
+.gg-v2-draft-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:13px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.gg-v2-draft-row .sales-plus-draft{margin:0!important;padding:4px 7px!important;flex:1;min-width:180px;border:0!important;background:none!important}
+.gg-v2-save-draft{white-space:nowrap;font-weight:800!important;min-height:38px!important;border-radius:10px!important}
+#salesQItems .gg-v2-delivery{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:7px 12px!important;background:color-mix(in srgb,var(--surface2) 89%,var(--blue) 11%);border:1px solid var(--line);border-radius:10px}
+#salesQItems .gg-v2-delivery .gg-v2-check{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:750;font-size:12px}
+#salesQItems .gg-v2-check input{width:17px!important;min-height:17px!important;height:17px!important;accent-color:var(--blue)}
+#salesQItems .gg-v2-days{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:190px}
+#salesQItems .gg-v2-days[hidden]{display:none!important}
+#salesQItems .gg-v2-days input{width:82px!important;min-height:32px!important;height:32px!important}
+#salesQuoteForm .sales-grid.three, #salesRForm .sales-grid.three, #salesRQForm .sales-grid.three, #salesOrderForm .sales-grid.three{gap:12px!important}
+#salesQuoteForm .sales-field, #salesRForm .sales-field, #salesRQForm .sales-field, #salesOrderForm .sales-field{min-width:0}
+#salesQuoteForm .sales-field :is(input,select,textarea), #salesRForm .sales-field :is(input,select,textarea), #salesRQForm .sales-field :is(input,select,textarea), #salesOrderForm .sales-field :is(input,select,textarea){border-radius:10px;min-height:41px}
+#salesQuoteForm .sales-lines-head, #salesRForm .sales-lines-head, #salesOrderForm .sales-lines-head{margin-top:18px}
+.sales-plus-address.gg-v2-address-locked{opacity:.6}
+.sales-plus-address.gg-v2-address-locked::after{content:'Selecciona primero al cliente para elegir su dirección de entrega';display:block;color:var(--muted);font-size:11px;margin-top:7px}
+.gg-v2-history-more{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:16px 12px;border-top:1px solid var(--line)}
+.gg-v2-history-more[hidden]{display:none!important}
+.gg-v2-history-more small{color:var(--muted)}
+#salesProductsList .sales-table td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:720px){.gg-v2-draft-row{align-items:stretch}.gg-v2-save-draft{width:100%}}
+@media(prefers-reduced-motion:reduce){.gg-v2-draft-row *{animation:none!important;transition:none!important}}

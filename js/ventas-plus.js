@@ -390,12 +390,14 @@
       section.querySelector("[data-plus-choose]");
 
     try {
+      section.dataset.addressEntity = entityId || "";
       const rows = await addressList(
         type,
         entityId
       );
 
-      if (!select.isConnected) return;
+      if (!select.isConnected || !section.isConnected) return;
+      if (section.dataset.addressEntity !== (entityId||'')) return;
 
       select.innerHTML = `
         <option value="">
@@ -973,48 +975,33 @@
 
     memo.set(form, state);
 
-    // CAMPO DE REMISIÓN DETALLE
-
+    // GG_VENTAS_2026_V2: cotización sin sección "Remisión detalle".
     if (kind === "quote") {
-
-      form.insertAdjacentHTML(
-        "afterbegin",
-        `
-          <div class="sales-plus-heading">
-            ${textInput(
-              "salesPlusRemissionDetail",
-              "Remisión detalle (se imprimirá arriba en el PDF)",
-              base?.remission_detail || "",
-              3
-            )}
-          </div>
-        `
+      const group = $("salesQProductGroup", form);
+      group?.closest(".sales-field")?.insertAdjacentHTML(
+        "beforeend",
+        `<button type="button" class="sales-plus-link" id="salesPlusQuickProduct">+ Dar de alta producto aquí</button>`
       );
+      $("salesPlusQuickProduct", form)?.addEventListener("click", () => quickProduct(form));
+    }
 
-      const group = $(
-        "salesQProductGroup",
-        form
-      );
-
-      group?.closest(".sales-field")
-        ?.insertAdjacentHTML(
-          "beforeend",
-          `
-            <button
-              type="button"
-              class="sales-plus-link"
-              id="salesPlusQuickProduct"
-            >
-              + Dar de alta producto aquí
-            </button>
-          `
-        );
-
-      $("salesPlusQuickProduct", form)
-        ?.addEventListener(
-          "click",
-          () => quickProduct(form)
-        );
+    // Texto individual de cada remisión, sin modificar la plantilla.
+    if (kind === 'remission_manual' || kind === 'remission_quote') {
+      const field = kind === 'remission_manual' ? 'salesRFormat' : 'salesRQFormat';
+      const formatSelect = $(field, form);
+      const grid = form.querySelector('.sales-grid.three');
+      grid?.insertAdjacentHTML('afterend', textInput(
+        'salesPlusRemissionText', 'Texto remisión (editable en este documento)', '', 3
+      ));
+      const remissionText = $('salesPlusRemissionText', form);
+      const fromFormat = () => S().state.formats.find(f => f.id === formatSelect?.value)?.remission_text || '';
+      const initialText = base?.format_snapshot && Object.prototype.hasOwnProperty.call(base.format_snapshot,'remission_text')
+        ? (base.format_snapshot.remission_text || '') : fromFormat();
+      if (remissionText) remissionText.value = initialText;
+      formatSelect?.addEventListener('change', () => {
+        if (remissionText) remissionText.value = fromFormat();
+        remissionText?.dispatchEvent(new Event('input', {bubbles:true}));
+      });
     }
 
     // DIRECCIONES DE ENTREGA / RECOGER
@@ -1054,12 +1041,23 @@
         options.entityId ||
         val(config.party, form);
 
-      const refresh = () =>
-        fillAddressOptions(
-          section,
-          config.type,
-          getEntityId()
-        );
+      let lastEntity=getEntityId();
+      const refresh = () => {
+        const entity=getEntityId();
+        const changed=entity!==lastEntity;
+        lastEntity=entity;
+        if (changed && config.type==='delivery') {
+          const input=section.querySelector('#salesPlusAddress');
+          if (input) input.value='';
+        }
+        if (config.type==='delivery') {
+          const unlocked=Boolean(entity);
+          section.querySelectorAll('[data-plus-choose],[data-plus-manage],#salesPlusAddress')
+            .forEach(el => {el.disabled=!unlocked;});
+          section.classList.toggle('gg-v2-address-locked',!unlocked);
+        }
+        fillAddressOptions(section,config.type,entity);
+      };
 
       section.querySelector(
         "[data-plus-manage]"
@@ -1089,11 +1087,13 @@
     form.insertAdjacentHTML(
       "afterbegin",
       `
-        <div
-          class="sales-plus-draft"
-          data-plus-status
-        >
-          Guardado automático de borrador · exclusivo de tu usuario
+        <div class="gg-v2-draft-row">
+          <div class="sales-plus-draft" data-plus-status>
+            Guardado automático de borrador · exclusivo de tu usuario
+          </div>
+          <button class="sales-btn gg-v2-save-draft" type="button" data-plus-save-draft>
+            ▣ Guardar avance
+          </button>
         </div>
       `
     );
@@ -1156,6 +1156,13 @@
         }
       }
     }
+
+    form.querySelector('[data-plus-save-draft]')?.addEventListener('click', async () => {
+      clearTimeout(timer);
+      if (!active) {status.textContent='Preparando el borrador. Intenta de nuevo.';return;}
+      status.textContent='Guardando avance...';
+      await save();
+    });
 
     function schedule() {
 
@@ -1544,19 +1551,21 @@
       documentId = data[0].id;
     }
 
-    const payload = extraPayload(
-      kind
-    );
-
-    const {
-      data: updated,
-      error
-    } = await db()
-      .from(table)
-      .update(payload)
-      .eq("id", documentId)
-      .select("id")
-      .maybeSingle();
+    const payload = extraPayload(kind);
+    if (kind === 'remission_manual' || kind === 'remission_quote') {
+      const { data: saved, error: readError } = await db()
+        .from('sales_remissions').select('format_snapshot').eq('id',documentId).single();
+      if (readError) throw new Error('Remisión guardada, sin leer formato: '+readError.message+'. No la dupliques.');
+      if(!saved?.format_snapshot || typeof saved.format_snapshot!=='object' || Array.isArray(saved.format_snapshot))
+        throw new Error('Remisión guardada, pero su formato no tiene snapshot válido. NO la vuelvas a crear.');
+      const current=saved.format_snapshot;
+      const field=$('salesPlusRemissionText',form);
+      if (field) payload.format_snapshot={...current,remission_text:field.value};
+    }
+    // En cotizaciones ya no se modifica el campo histórico Remisión detalle.
+    const {data: updated, error} = kind === 'quote'
+      ? {data:{id:documentId},error:null}
+      : await db().from(table).update(payload).eq('id',documentId).select('id').maybeSingle();
 
     if (error || !updated) {
 

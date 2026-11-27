@@ -77,6 +77,7 @@ function renderProductList(){
                     <th>Clave</th>
                     <th>Unidad</th>
                     <th>Descripción</th>
+                    <th>Precio base</th>
                     <th></th>
                 </tr>
             </thead>
@@ -86,6 +87,7 @@ function renderProductList(){
                         <td><strong>${s.escapeHtml(product.code)}</strong></td>
                         <td>${s.escapeHtml(s.byId("units",product.unit_id)?.abbreviation||"—")}</td>
                         <td class="wrap">${s.escapeHtml(product.description)}</td>
+                        <td><strong>${product.unit_price!=null ? s.money(product.unit_price,product.currency||'M.N.') : '—'}</strong></td>
                         <td>
                             <button class="sales-mini" data-edit-product="${product.id}">Editar</button>
                             <button class="sales-mini danger" data-delete-product="${product.id}">Eliminar</button>

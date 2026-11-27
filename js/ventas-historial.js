@@ -4,6 +4,7 @@
 
 let s=null;
 let events=[];
+let visibleCount=15; // GG_VENTAS_2026_V2
 
 document.addEventListener("ggsales:ready",async()=>{
     s=window.GGSales;
@@ -29,7 +30,7 @@ async function loadEvents(){
     }
 
     events=data||[];
-
+    visibleCount=15;
     render();
 }
 
@@ -95,10 +96,14 @@ function renderPanel(){
                 class="sales-history"
             >
             </div>
-
+            <div class="gg-v2-history-more" id="salesHistoryPaging" hidden>
+              <button type="button" class="sales-btn" id="salesHistoryMore">Ver 15 más ↓</button>
+              <small id="salesHistoryShowing"></small>
+            </div>
         </div>
     `;
 
+    host.querySelector("#salesHistoryMore").onclick=()=>{visibleCount+=15;render();};
     host.querySelector("#salesHistoryRefresh").onclick=loadEvents;
 
     [
@@ -109,8 +114,8 @@ function renderPanel(){
         "salesHistoryTo"
     ].forEach(id=>{
         const node=host.querySelector(`#${id}`);
-        node.oninput=render;
-        node.onchange=render;
+        node.oninput=()=>{visibleCount=15;render();};
+        node.onchange=()=>{visibleCount=15;render();};
     });
 }
 
@@ -177,7 +182,7 @@ function render(){
         `${rows.length} evento${rows.length===1?"":"s"}`;
 
     host.innerHTML=rows.length
-        ?rows.map(event=>`
+        ?rows.slice(0,visibleCount).map(event=>`
             <article class="sales-history-row">
 
                 <div class="sales-history-icon">
@@ -205,6 +210,11 @@ function render(){
             </article>
         `).join("")
         :`<div class="sales-empty">Sin movimientos.</div>`;
+
+    const paging=document.getElementById('salesHistoryPaging');
+    const showing=document.getElementById('salesHistoryShowing');
+    if(paging) paging.hidden=rows.length<=visibleCount;
+    if(showing) showing.textContent=`Mostrando ${Math.min(visibleCount,rows.length)} de ${rows.length}`;
 }
 
 function entityLabel(value){

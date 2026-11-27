@@ -711,13 +711,6 @@
             );
         }
 
-        if (data.remissionDetail) {
-            y = drawCompactNote(
-                doc, l, data, y,
-                "REMISIÓN DETALLE",
-                data.remissionDetail
-            );
-        }
 
         if (data.deliveryAddress) {
             y = drawCompactNote(
@@ -742,8 +735,8 @@
 
 
         if (
-            data.format
-                ?.remission_text
+            data.kind === "REMISIÓN" &&
+            data.format?.remission_text
         ) {
 
             y =
@@ -1145,11 +1138,11 @@
 
 
         const logoW =
-            34;
+            45;
 
 
         const logoH =
-            17;
+            21;
 
 
         doc.setFillColor(
@@ -1265,7 +1258,7 @@
 
 
         doc.setFontSize(
-            12.5
+            10.5
         );
 
 
@@ -2123,463 +2116,69 @@
     }
 
 
-    function measureCard(
-        doc,
-        entries,
-        width
-    ) {
-
-
-        let height =
-            14;
-
-
-        for (
-            const [
-                ,
-                value
-            ]
-            of entries
-        ) {
-
-
-            const lines =
-                doc.splitTextToSize(
-
-                    text(
-                        value
-                    ),
-
-                    Math.max(
-
-                        20,
-
-                        width
-                        -
-                        34
-
-                    )
-
-                );
-
-
-            height +=
-                Math.max(
-
-                    4.2,
-
-                    lines.length
-                    *
-                    3.05
-                    +
-                    .5
-
-                );
-
+    // GG_VENTAS_2026_V2: datos compactos, conserva todos los campos.
+    function measureCard(doc, entries, width) {
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(6.1);
+        let height = 9;
+        for (const [,value] of entries) {
+            const lines = doc.splitTextToSize(text(value),Math.max(18,width-31));
+            height += Math.max(3.25, lines.length*2.75+0.35);
         }
-
-
-        return Math.max(
-            28,
-            height
-        );
-
+        return Math.max(15,height+2.4);
     }
 
-
-    function drawInfoCard(
-        doc,
-        x,
-        y,
-        width,
-        height,
-        title,
-        entries
-    ) {
-
-
-        doc.setFillColor(
-            ...C.pale
-        );
-
-
-        doc.setDrawColor(
-            ...C.line
-        );
-
-
-        doc.roundedRect(
-
-            x,
-
-            y,
-
-            width,
-
-            height,
-
-            2,
-
-            2,
-
-            "FD"
-
-        );
-
-
-        doc.setFillColor(
-            ...C.paleBlue
-        );
-
-
-        doc.roundedRect(
-
-            x,
-
-            y,
-
-            width,
-
-            6,
-
-            2,
-
-            2,
-
-            "F"
-
-        );
-
-
-        doc.rect(
-
-            x,
-
-            y
-            +
-            3,
-
-            width,
-
-            3,
-
-            "F"
-
-        );
-
-
-        doc.setTextColor(
-            ...C.navy
-        );
-
-
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
-
-
-        doc.setFontSize(
-            6
-        );
-
-
-        doc.text(
-
-            title,
-
-            x
-            +
-            3,
-
-            y
-            +
-            4.2
-
-        );
-
-
-        let rowY =
-            y
-            +
-            10;
-
-
-        for (
-            const [
-                label,
-                value
-            ]
-            of entries
-        ) {
-
-
-            const valueX =
-                x
-                +
-                28;
-
-
-            const lines =
-                doc.splitTextToSize(
-
-                    text(
-                        value
-                    ),
-
-                    Math.max(
-
-                        18,
-
-                        width
-                        -
-                        32
-
-                    )
-
-                );
-
-
-            doc.setTextColor(
-                ...C.muted
-            );
-
-
-            doc.setFont(
-                "helvetica",
-                "bold"
-            );
-
-
-            doc.setFontSize(
-                5.7
-            );
-
-
-            doc.text(
-
-                `${label}:`,
-
-                x
-                +
-                3,
-
-                rowY
-
-            );
-
-
-            doc.setTextColor(
-                ...C.text
-            );
-
-
-            doc.setFont(
-                "helvetica",
-                "normal"
-            );
-
-
-            doc.setFontSize(
-                6.2
-            );
-
-
-            doc.text(
-
-                lines,
-
-                valueX,
-
-                rowY
-
-            );
-
-
-            rowY +=
-                Math.max(
-
-                    4.2,
-
-                    lines.length
-                    *
-                    3.05
-                    +
-                    .5
-
-                );
-
+    function drawInfoCard(doc,x,y,width,height,title,entries) {
+        doc.setFillColor(...C.pale);
+        doc.setDrawColor(...C.line);
+        doc.roundedRect(x,y,width,height,1.4,1.4,'FD');
+        doc.setFillColor(...C.paleBlue);
+        doc.rect(x+.15,y+.15,width-.3,5,'F');
+        doc.setFont('helvetica','bold');
+        doc.setTextColor(...C.navy);
+        doc.setFontSize(6);
+        doc.text(title,x+2.5,y+3.7);
+        let rowY=y+8.1;
+        for(const [label,value] of entries){
+            doc.setFont('helvetica','normal');
+            doc.setFontSize(6.1);
+            const lines=doc.splitTextToSize(text(value),Math.max(18,width-31));
+            doc.setFont('helvetica','bold');
+            doc.setFontSize(5.55);
+            doc.setTextColor(...C.muted);
+            doc.text(String(label)+':',x+2.5,rowY);
+            doc.setFont('helvetica','normal');
+            doc.setFontSize(6.1);
+            doc.setTextColor(...C.text);
+            doc.text(lines,x+28,rowY);
+            rowY+=Math.max(3.25,lines.length*2.75+0.35);
         }
-
     }
-
 
     // =========================================================
     // REFERENCIA / REMISIÓN
     // =========================================================
 
-    function drawCompactNote(
-        doc,
-        l,
-        data,
-        y,
-        title,
-        value
-    ) {
-
-
-        const lines =
-            wrapPreservingBreaks(
-
-                doc,
-
-                value,
-
-                l.contentWidth
-                -
-                8
-
-            );
-
-
-        const height =
-            Math.max(
-
-                13,
-
-                9
-                +
-                lines.length
-                *
-                3.05
-
-            );
-
-
-        if (
-            y
-            +
-            height
-            >
-            l.contentBottom
-        ) {
-
-            doc.addPage();
-
-
-            y =
-                drawContinuationHeader(
-
-                    doc,
-
-                    l,
-
-                    data
-
-                );
-
+    // GG_VENTAS_2026_V2: una franja breve para las referencias.
+    function drawCompactNote(doc,l,data,y,title,value) {
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(6.2);
+        const lines=wrapPreservingBreaks(doc,value,l.contentWidth-46);
+        const height=Math.max(8.1,4.8+lines.length*2.9);
+        if(y+height>l.contentBottom){
+            doc.addPage(); y=drawContinuationHeader(doc,l,data);
         }
-
-
-        doc.setFillColor(
-            ...C.pale
-        );
-
-
-        doc.setDrawColor(
-            ...C.line
-        );
-
-
-        doc.roundedRect(
-
-            l.margin,
-
-            y,
-
-            l.contentWidth,
-
-            height,
-
-            2,
-
-            2,
-
-            "FD"
-
-        );
-
-
-        doc.setTextColor(
-            ...C.steel
-        );
-
-
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
-
-
-        doc.setFontSize(
-            5.8
-        );
-
-
-        doc.text(
-
-            title,
-
-            l.margin
-            +
-            4,
-
-            y
-            +
-            5
-
-        );
-
-
-        doc.setTextColor(
-            ...C.text
-        );
-
-
-        doc.setFont(
-            "helvetica",
-            "normal"
-        );
-
-
-        doc.setFontSize(
-            6.2
-        );
-
-
-        doc.text(
-
-            lines,
-
-            l.margin
-            +
-            4,
-
-            y
-            +
-            9
-
-        );
-
-
-        return y
-            +
-            height
-            +
-            5;
-
+        doc.setFillColor(...C.pale);
+        doc.setDrawColor(...C.line);
+        doc.roundedRect(l.margin,y,l.contentWidth,height,1.4,1.4,'FD');
+        doc.setFont('helvetica','bold');doc.setFontSize(5.6);
+        doc.setTextColor(...C.steel);
+        doc.text(title,l.margin+2.5,y+4);
+        doc.setFont('helvetica','normal');doc.setFontSize(6.2);
+        doc.setTextColor(...C.text);
+        doc.text(lines,l.margin+43,y+4);
+        return y+height+2.2;
     }
-
 
     // =========================================================
     // CONDICIONES / INSTRUCCIONES
@@ -3785,7 +3384,7 @@
             "unit_price"
         ) {
 
-            return formatNumber(
+            return "$" + formatNumber(
                 item.unit_price
             );
 
@@ -3819,7 +3418,7 @@
                 );
 
 
-            return formatNumber(
+            return "$" + formatNumber(
                 total
             );
 
@@ -3844,6 +3443,33 @@
     // =========================================================
     // TOTALES
     // =========================================================
+
+    // GG_VENTAS_2026_V2: importe en letras, MXN y USD.
+    function wordsAmount(value,currency){
+        const units=['CERO','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE'];
+        const teens=['DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECISÉIS','DIECISIETE','DIECIOCHO','DIECINUEVE'];
+        const tens=['','','VEINTE','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
+        const hundreds=['','CIENTO','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS','SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
+        function integer(n){
+            n=Math.floor(n);
+            if(n<10)return units[n];
+            if(n<20)return teens[n-10];
+            if(n<30)return n===20?'VEINTE':['VEINTE','VEINTIUNO','VEINTIDÓS','VEINTITRÉS','VEINTICUATRO','VEINTICINCO','VEINTISÉIS','VEINTISIETE','VEINTIOCHO','VEINTINUEVE'][n-20];
+            if(n<100)return tens[Math.floor(n/10)]+(n%10?' Y '+integer(n%10):'');
+            if(n===100)return 'CIEN';
+            if(n<1000)return hundreds[Math.floor(n/100)]+(n%100?' '+integer(n%100):'');
+            if(n<1000000){const k=Math.floor(n/1000);return (k===1?'MIL':integer(k)+' MIL')+(n%1000?' '+integer(n%1000):'');}
+            if(n<1000000000){const k=Math.floor(n/1000000);return (k===1?'UN MILLÓN':integer(k)+' MILLONES')+(n%1000000?' '+integer(n%1000000):'');}
+            return String(n);
+        }
+        function apocope(t){return t.replace(/VEINTIUNO$/,'VEINTIÚN').replace(/ Y UNO$/,' Y UN').replace(/ UNO$/,' UN').replace(/^UNO$/,'UN');}
+        const cents=Math.round((Math.abs(Number(value)||0)+1e-8)*100);
+        const whole=Math.floor(cents/100), fraction=cents%100;
+        const isUSD=currency==='USD';
+        const unit=whole===1?(isUSD?'DÓLAR':'PESO'):(isUSD?'DÓLARES':'PESOS');
+        const centsUnit=fraction===1?'CENTAVO':'CENTAVOS';
+        return apocope(integer(whole))+' '+unit+' CON '+apocope(integer(fraction))+' '+centsUnit;
+    }
 
     function drawTotals(
         doc,
@@ -3959,17 +3585,13 @@
                 iva;
 
 
-            const boxHeight =
-
-                ivaEnabled
-
-                    ?
-
-                    26
-
-                    :
-
-                    20;
+            const words=wordsAmount(total,currency);
+            const boxWidth=118;
+            doc.setFont('helvetica','normal');
+            doc.setFontSize(6.1);
+            const wordLines=doc.splitTextToSize(words,boxWidth-9);
+            const baseHeight=ivaEnabled?26:20;
+            const boxHeight=baseHeight+7+wordLines.length*3.1;
 
 
             if (
@@ -3995,10 +3617,6 @@
                     );
 
             }
-
-
-            const boxWidth =
-                72;
 
 
             const x =
@@ -4207,10 +3825,11 @@
             );
 
 
-            y +=
-                boxHeight
-                +
-                4;
+            doc.setTextColor(...C.steel);
+            doc.setFont('helvetica','normal');
+            doc.setFontSize(6.1);
+            doc.text(wordLines,x+4,y+baseHeight+3.2);
+            y += boxHeight+3;
 
         }
 
@@ -4303,7 +3922,7 @@
 
         doc.text(
 
-            `${formatNumber(value)} ${currency}`,
+            `$${formatNumber(value)} ${currency}`,
 
             x
             +
@@ -4375,7 +3994,7 @@
 
             l.height
             -
-            53;
+            60;
 
 
         // Si ya hay contenido ocupando el lugar
@@ -4456,15 +4075,15 @@
 
                 center
                 -
-                25,
+                32,
 
                 top
                 +
                 3,
 
-                50,
+                64,
 
-                16
+                21
 
             );
 
@@ -4475,7 +4094,7 @@
 
             top
             +
-            22;
+            27;
 
 
         doc.setDrawColor(
