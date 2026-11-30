@@ -1,9 +1,7 @@
 /* GG_VENTAS_2026_V31 · No modifica los PDF ni otras pantallas */
 #salesQuoteForm .gg-price-profit{display:flex;flex-direction:column;gap:4px;min-width:0}
-#salesQuoteForm .ggv31-original-price{display:block!important;color:#9fbed3;font-size:9px;line-height:1.3;font-weight:700;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;padding:0 2px}
-#salesQuoteForm .ggv31-original-price.ggv31-free-price{color:#c6ac7e}
-#salesQuoteForm .ggv3-catalog-locked [data-q-profit],
-#salesQuoteForm .ggv3-catalog-locked .gg-profit-field{opacity:1!important;cursor:text!important}
+#salesQuoteForm .ggv32-profit-locked{opacity:.55!important;cursor:not-allowed!important}
+#salesQuoteForm .ggv32-profit-locked [data-q-profit]{cursor:not-allowed!important}
 #salesQuoteForm .ggv31-zero-price [data-q-price]{opacity:1!important;background:rgba(65,160,120,.08)!important;border:1px solid rgba(95,192,150,.35)!important;cursor:text!important}
 .ggv31-picker-item{display:flex;align-items:stretch;gap:8px;padding:5px 0;border-bottom:1px solid rgba(130,175,210,.12)}
 .ggv31-picker-item .sales-pick-row{flex:1;min-width:0;margin:0!important;border-radius:10px!important}

@@ -1,4 +1,4 @@
-/* GG_VENTAS_2026_V31 · Ganancia editable, precio de catálogo protegido, código automático y edición contextual */
+/* GG_VENTAS_2026_V31 · Precio y ganancia de catálogo protegidos, código automático y edición contextual */
 (() => {
   'use strict';
   if (window.GGSalesQuoteV31) return;
@@ -27,29 +27,6 @@
     };
   }
 
-  function updateReference(row) {
-    if(!row?.isConnected)return;
-    const label=$('.ggv31-original-price',row);
-    if(!label)return;
-    const id=row.dataset.productId;
-    if(!id){
-      label.textContent='Precio original del grupo: — (partida manual)';
-      label.title='Esta partida no está vinculada a un producto del catálogo.';
-      return;
-    }
-    const info=catalogInfo(id);
-    if(!info){
-      label.textContent='Precio original del grupo: — (producto no encontrado)';
-      return;
-    }
-    const fromSnapshot=row.dataset.ggv31CatalogPrice;
-    const base=fromSnapshot==null ? info.price : Number(fromSnapshot);
-    const curr=row.dataset.ggv31CatalogCurrency || info.currency;
-    label.textContent='Precio original del grupo: $'+round2(base)+' '+curr;
-    label.title='Referencia fija antes de aplicar el porcentaje de ganancia. '+info.source+'.';
-    label.classList.toggle('ggv31-free-price',base===0);
-  }
-
   function applyProduct(row,product) {
     if(!row?.isConnected || !product)return;
     const info=catalogInfo(product.id);
@@ -70,7 +47,6 @@
     if(profit){profit.value='';profit.setCustomValidity('');}
     window.GGSalesQuoteV3?.lockCatalogRow?.(row);
     p?.dispatchEvent(new Event('input',{bubbles:true}));
-    updateReference(row);
   }
 
   function autoFromCode(row) {
@@ -102,8 +78,7 @@
         if(profit)profit.value='';
         window.GGSalesQuoteV3?.lockCatalogRow?.(row);
         price?.dispatchEvent(new Event('input',{bubbles:true}));
-        updateReference(row);
-        toast('Clave no encontrada. La partida quedó manual; captura su precio.',false);
+            toast('Clave no encontrada. La partida quedó manual; captura su precio.',false);
       }
     }
   }
@@ -194,5 +169,5 @@
     if(row)queueCode(row,0);
   },true);
 
-  window.GGSalesQuoteV31={catalogInfo,updateReference,applyProduct,editProduct};
+  window.GGSalesQuoteV31={catalogInfo,applyProduct,editProduct};
 })();

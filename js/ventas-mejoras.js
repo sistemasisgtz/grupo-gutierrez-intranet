@@ -136,19 +136,13 @@
         const price = row.querySelector("[data-q-price]");
         if (!price) return;
 
-        row.dataset.ggBasePrice = row.dataset.ggv31CatalogPrice ?? price.value;
+        row.dataset.ggBasePrice = Number(row.dataset.ggv31CatalogPrice)>0 ? row.dataset.ggv31CatalogPrice : price.value;
 
         const wrap = document.createElement("div");
         wrap.className = "gg-price-profit";
 
         price.parentNode.insertBefore(wrap, price);
         wrap.appendChild(price);
-        const original = document.createElement('small');
-        original.className='ggv31-original-price';
-        original.textContent='Precio original del grupo: — (partida manual)';
-        wrap.insertBefore(original,price);
-        window.GGSalesQuoteV31?.updateReference?.(row);
-
         const label = document.createElement("label");
         label.className = "gg-profit-field";
         label.title =
@@ -176,8 +170,10 @@
 
         label.append(text, input);
         wrap.appendChild(label);
+        window.GGSalesQuoteV3?.lockCatalogRow?.(row);
 
         input.addEventListener("input", () => {
+          if (input.disabled || row.classList.contains('ggv3-catalog-locked')) return;
           const percentage = input.value === ""
             ? 0
             : Number(input.value);
@@ -223,7 +219,7 @@
         });
 
         price.addEventListener("input", () => {
-          if (row.dataset.ggSettingPrice) return;
+          if (row.dataset.ggSettingPrice || price.readOnly) return;
 
           row.dataset.ggBasePrice = price.value;
           input.value = "";
@@ -413,6 +409,11 @@
             );
 
             if (!p) return;
+            if (quote) {
+              window.GGSalesQuoteV31.applyProduct(row,p);
+              s.closeNestedModal(layer);
+              return;
+            }
 
             const unit = s.state.units.find(
               x => x.id === p.unit_id

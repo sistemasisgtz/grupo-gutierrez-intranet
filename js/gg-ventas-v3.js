@@ -262,11 +262,10 @@
       const curr=(found.currency || 'M.N.').toUpperCase();
       // Se conserva el precio histórico de cotizaciones existentes, sin permitir editarlo.
       const unchanged=Boolean(originalId && row.dataset.itemId && row.dataset.ggv3OriginalPrice===given && row.dataset.ggv3OriginalCurrency===currency);
-      // V3.1: el importe final puede subir mediante el porcentaje de ganancia.
-      // El precio de catálogo nunca se puede reducir cuando es mayor que 0.
-      // Si la tarifa es $0 o no está asignada, permite un precio manual >= 0.
-      if(!unchanged && (Number(given)+0.00001<Number(expected) || (Number(expected)>0 && currency!==curr))){
-        throw Error('El precio final no puede ser menor al original del grupo de precios.');
+      // V3.2: no se permite un recargo en nuevas partidas con tarifa positiva.
+      // Las partidas históricas conservan el importe final ya guardado.
+      if(!unchanged && Number(expected)>0 && (given!==expected || currency!==curr)){
+        throw Error('El precio y la moneda deben coincidir con el catálogo. La ganancia está bloqueada.');
       }
     }
   }
@@ -300,21 +299,21 @@
     const tariff=groupPrice||product;
     const original=Number(tariff?.unit_price ?? 0);
     const validOriginal=Number.isFinite(original) && original>=0 ? original : 0;
-    const snap = item?.catalog_base_price_at_quote;
-    const reference = snap == null ? validOriginal : Number(snap);
-    const safeReference = Number.isFinite(reference) && reference>=0 ? reference : validOriginal;
+    const sameProduct=linked && row.dataset.ggv31BaseProductId===row.dataset.productId;
+    const snap=item?.catalog_base_price_at_quote ?? (sameProduct ? row.dataset.ggv31CatalogPrice : null);
+    const reference=snap==null ? validOriginal : Number(snap);
+    const safeReference=Number.isFinite(reference) && reference>=0 ? reference : validOriginal;
     const locked=linked && safeReference>0;
     row.classList.toggle('ggv3-catalog-locked',locked);
     row.classList.toggle('ggv31-zero-price',linked&&!locked);
 
     if(linked){
-      const prev=row.dataset.ggv31BaseProductId;
-      if(prev!==row.dataset.productId){
-        row.dataset.ggBasePrice=money(safeReference);
+      if(!sameProduct){
+        row.dataset.ggBasePrice=locked ? money(safeReference) : (price?.value || '');
         row.dataset.ggv31BaseProductId=row.dataset.productId;
       }
       row.dataset.ggv31CatalogPrice=money(safeReference);
-      row.dataset.ggv31CatalogCurrency=String(item?.catalog_base_currency_at_quote || tariff?.currency || 'M.N.').toUpperCase();
+      row.dataset.ggv31CatalogCurrency=String(item?.catalog_base_currency_at_quote || (sameProduct ? row.dataset.ggv31CatalogCurrency : '') || tariff?.currency || 'M.N.').toUpperCase();
     }else{
       delete row.dataset.ggv31CatalogPrice;
       delete row.dataset.ggv31CatalogCurrency;
@@ -322,25 +321,27 @@
     }
     if(price){
       price.readOnly=locked;
-      price.title=locked?'Precio original protegido; usa % Ganancia para aumentar el importe':'Precio editable';
+      price.title=locked?'Precio del catálogo protegido':'Precio editable';
     }
     if(currency){
       currency.disabled=locked;
       currency.title=locked?'Moneda original del catálogo':'Moneda editable';
     }
-    // El porcentaje nunca se bloquea por ser partida del catálogo.
-    if(profit){profit.disabled=false;profit.title='Ganancia adicional sobre el precio original';}
+    if(profit){
+      profit.disabled=locked;
+      profit.title=locked?'Ganancia bloqueada: producto con precio de catálogo mayor a $0':'Ganancia editable sobre el precio capturado';
+      profit.closest('.gg-profit-field')?.classList.toggle('ggv32-profit-locked',locked);
+      if(locked)profit.setCustomValidity('');
+    }
     if(lookup){lookup.disabled=locked;lookup.title=locked?'Usa la lupa de producto para elegir otro':'Buscar precio';}
     if(linked && item?.id && !row.dataset.ggv3OriginalPrice){
       row.dataset.ggv3OriginalPrice=money(item.unit_price);
       row.dataset.ggv3OriginalCurrency=String(item.currency || 'M.N.').toUpperCase();
     }
-    window.GGSalesQuoteV31?.updateReference?.(row);
   }
   function decorateRow(row,item={}){
     if(row)lockCatalogRow(row,item);
-    // El input Ganancia es agregado por el módulo de mejoras en otra microtarea.
-    if(row)setTimeout(()=>lockCatalogRow(row,item),0);
+    // ventas-mejoras vuelve a aplicar la protección al crear el input de ganancia.
   }
 
   window.GGSalesQuoteV3={openDependencies,mountQuote,validateBeforeSave,saveExtras,decorateRow,lockCatalogRow};

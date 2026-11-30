@@ -906,7 +906,8 @@ function openQuoteForm(base=null,items=[],copy=false){
                         copy
                             ?{
                                 ...item,
-                                id:null
+                                id:null,
+                                ggv32Copy:true
                             }
                             :item
                     )
@@ -1161,7 +1162,17 @@ function addLine(item={}){
         host.lastElementChild
     );
 
-    GGSalesQuoteV3.decorateRow(host.lastElementChild,item);
+    const row=host.lastElementChild;
+    if(item.ggv32Copy && item.product_id){
+        const info=window.GGSalesQuoteV31?.catalogInfo(item.product_id);
+        if(info && (info.price>0 || Number(item.catalog_base_price_at_quote)>0)){
+            window.GGSalesQuoteV31.applyProduct(row,info.product);
+        }else{
+            GGSalesQuoteV3.decorateRow(row,{...item,catalog_base_price_at_quote:null,catalog_base_currency_at_quote:null});
+        }
+    }else{
+        GGSalesQuoteV3.decorateRow(row,item);
+    }
     renderTotals();
 }
 
@@ -1705,6 +1716,9 @@ function clearLinesProducts(){
             row.querySelector("[data-q-code]").value="";
             row.querySelector("[data-q-desc]").value="";
             row.querySelector("[data-q-price]").value="";
+            row.dataset.ggBasePrice="";
+            const profit=row.querySelector("[data-q-profit]");
+            if(profit){profit.value="";profit.setCustomValidity("");}
             calcLine(row);
         });
 
