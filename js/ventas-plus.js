@@ -1259,6 +1259,11 @@
             draft.payload,
             options.addLine
           );
+          if(kind === 'quote') {
+            form.dispatchEvent(new CustomEvent('ggv3:draftrestored', {
+              detail: { fields: draft.payload.fields || {} }
+            }));
+          }
 
           status.textContent =
             "✓ Borrador recuperado";

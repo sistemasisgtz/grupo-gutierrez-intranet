@@ -386,7 +386,16 @@
         }
 
 
+        const { data: salesV3, error: extrasError } = await s.db
+            .from('sales_quote_extras_v3')
+            .select('*')
+            .eq('quote_id', id)
+            .maybeSingle();
+        if (extrasError) throw new Error('Datos adicionales de cotización: ' + extrasError.message);
+
         await renderCommercialPdf({
+
+            salesV3,
 
             kind:
                 "COTIZACIÓN",
@@ -711,6 +720,15 @@
             );
         }
 
+
+        if (data.kind === 'COTIZACIÓN' && data.salesV3?.show_requisition && data.salesV3.requisition) {
+            y = drawCompactNote(doc, l, data, y, 'REQUISICIÓN', data.salesV3.requisition);
+        }
+        if (data.kind === 'COTIZACIÓN' && data.salesV3?.show_dependency && data.salesV3.dependency_snapshot) {
+            const dep = data.salesV3.dependency_snapshot;
+            const value = [dep.name, dep.quote_text].filter(Boolean).join(' · ');
+            if (value) y = drawCompactNote(doc, l, data, y, 'DEPENDENCIA', value);
+        }
 
         if (data.deliveryAddress) {
             y = drawCompactNote(
@@ -1741,40 +1759,14 @@
         }
 
 
-        if (
-            fields.contact
-
-            &&
-
-            client.contacts?.[0]
-        ) {
-
-
-            const c =
-                client.contacts[
-                    0
-                ];
-
-
+        const c = data.salesV3
+            ? data.salesV3.contact_snapshot
+            : client.contacts?.[0];
+        if (c && (fields.contact || data.salesV3)) {
             left.push([
-
-                "Contacto",
-
-                [
-                    c.name,
-                    c.title,
-                    c.phone,
-                    c.email
-                ]
-                    .filter(
-                        Boolean
-                    )
-                    .join(
-                        " · "
-                    )
-
+                'Contacto',
+                [c.name,c.title,c.phone,c.email].filter(Boolean).join(' · ')
             ]);
-
         }
 
 

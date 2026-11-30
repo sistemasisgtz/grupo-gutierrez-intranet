@@ -61,6 +61,7 @@ function renderPanel(){
             <div class="sales-actions">
                 <button class="sales-btn" id="salesClientsBtn">Clientes</button>
                 <button class="sales-btn" id="salesAgentsBtn">Agentes</button>
+                <button class="sales-btn" id="salesDependenciesBtn">Dependencias</button>
                 <button class="sales-btn" id="salesCompaniesBtn">Empresas</button>
                 <button class="sales-btn" id="salesQuoteFormatsBtn">Formatos</button>
                 <button class="sales-btn" id="salesCancelledBtn">Canceladas</button>
@@ -135,6 +136,9 @@ function renderPanel(){
 
     host.querySelector("#salesAgentsBtn").onclick=
         ()=>GGSalesCatalogs.openAgents();
+
+    host.querySelector("#salesDependenciesBtn").onclick=
+        ()=>GGSalesQuoteV3.openDependencies();
 
     host.querySelector("#salesCompaniesBtn").onclick=
         ()=>GGSalesCatalogs.openCompanies();
@@ -747,6 +751,26 @@ function openQuoteForm(base=null,items=[],copy=false){
                         </select>
                     </div>
 
+                    <div class="sales-field ggv3-field">
+                        <label>Contacto para esta cotización</label>
+                        <select id="ggv3Contact">
+                            <option value="">Sin contacto en el PDF</option>
+                        </select>
+                        <small>Solo aparecerá el contacto elegido.</small>
+                    </div>
+
+                    <div class="sales-field ggv3-field">
+                        <label class="ggv3-option"><input id="ggv3UseDependency" type="checkbox"> Incluir dependencia en PDF</label>
+                        <select id="ggv3Dependency" disabled><option value="">Selecciona dependencia...</option></select>
+                    </div>
+
+                    <div class="sales-field ggv3-field">
+                        <label class="ggv3-option"><input id="ggv3UseRequisition" type="checkbox"> Mostrar requisición en PDF</label>
+                        <input id="ggv3Requisition" placeholder="Requisición (opcional)" maxlength="160" disabled>
+                    </div>
+
+                    <div class="ggv3-form-note" id="ggv3QuoteNotice" role="status"></div>
+
                     <div class="sales-field">
                         <label>Fecha *</label>
                         <input
@@ -897,6 +921,12 @@ function openQuoteForm(base=null,items=[],copy=false){
                 base: editing ? base : null,
                 isCopy: copy,
                 addLine
+            });
+            GGSalesQuoteV3.mountQuote(root,base,copy).catch(error=>{
+                const note=root.querySelector('#ggv3QuoteNotice');
+                if(note)note.textContent='Error de campos adicionales: '+error.message;
+                const form=root.querySelector('#salesQuoteForm');
+                if(form)form.dataset.ggv3LoadError='1';
             });
         }
     });
@@ -1131,6 +1161,7 @@ function addLine(item={}){
         host.lastElementChild
     );
 
+    GGSalesQuoteV3.decorateRow(host.lastElementChild,item);
     renderTotals();
 }
 
@@ -1667,6 +1698,9 @@ function clearLinesProducts(){
         )
         .forEach(row=>{
             row.dataset.productId="";
+            delete row.dataset.ggv3OriginalPrice;
+            delete row.dataset.ggv3OriginalCurrency;
+            GGSalesQuoteV3.lockCatalogRow(row);
             row.querySelector("[data-q-unit]").value="";
             row.querySelector("[data-q-code]").value="";
             row.querySelector("[data-q-desc]").value="";
@@ -1762,6 +1796,7 @@ async function saveQuote(event,id){
     }
 
     try{
+        await GGSalesQuoteV3.validateBeforeSave(items,id);
         const beganAt = new Date().toISOString();
         const {data,error}=await s.db.rpc("sales_save_quote",
             {
@@ -1813,6 +1848,20 @@ async function saveQuote(event,id){
 
             await loadQuotes();
 
+            return;
+        }
+
+        try {
+            await GGSalesQuoteV3.saveExtras(savedQuoteId);
+        } catch (extraError) {
+            message.textContent = extraError.message +
+                ' Abre esta misma cotización desde el listado para completar los datos; NO crees otra.';
+            const sendButton=document.querySelector('[type="submit"][form="salesQuoteForm"]');
+            if(sendButton){
+                sendButton.disabled=true;
+                sendButton.textContent='Guardado parcial · revisa el listado';
+            }
+            await loadQuotes();
             return;
         }
 

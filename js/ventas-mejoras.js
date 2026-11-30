@@ -410,9 +410,14 @@
             set("code", p.code || "");
             set("desc", p.description || "");
 
-            const priceText = p.unit_price == null
+            const priceGroup = document.getElementById('salesQPriceGroup')?.value;
+            const groupPrice = quote ? s.state.prices.find(x =>
+              x.price_group_id === priceGroup && x.product_id === p.id
+            ) : null;
+            const selectedPrice = groupPrice || p;
+            const priceText = selectedPrice.unit_price == null
               ? ""
-              : Number(p.unit_price).toFixed(2);
+              : Number(selectedPrice.unit_price).toFixed(2);
 
             const inputPrice = set(
               "price",
@@ -421,7 +426,7 @@
 
             set(
               "currency",
-              p.currency === "USD" ? "USD" : "M.N."
+              selectedPrice.currency === "USD" ? "USD" : "M.N."
             );
 
             if (quote) {
@@ -443,6 +448,8 @@
 
             if (quote) {
               row.dataset.ggBasePrice = priceText;
+              GGSalesQuoteV3.lockCatalogRow(row);
+              setTimeout(() => GGSalesQuoteV3.lockCatalogRow(row), 0);
             }
 
             s.closeNestedModal(layer);

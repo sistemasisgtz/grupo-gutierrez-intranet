@@ -1,0 +1,26 @@
+/* GG_VENTAS_2026_V3 — Mejoras incrementales, sin alterar estilos de otras áreas */
+#salesQuoteForm .ggv3-field{min-width:0;display:flex;flex-direction:column;gap:7px;justify-content:flex-start}
+#salesQuoteForm .ggv3-field>label{font-size:11px;font-weight:750;line-height:1.45;letter-spacing:.015em}
+#salesQuoteForm .ggv3-field select,#salesQuoteForm .ggv3-field input:not([type=checkbox]){min-height:40px!important;max-width:100%;border-radius:10px!important}
+#salesQuoteForm .ggv3-field small{font-size:10px;opacity:.65;line-height:1.5}
+#salesQuoteForm .ggv3-option{display:flex!important;align-items:center;gap:9px;cursor:pointer;min-height:21px}
+#salesQuoteForm .ggv3-option input{width:16px;height:16px;accent-color:#74acd6;flex:none}
+#salesQuoteForm .ggv3-form-note{grid-column:1/-1;font-size:11px;line-height:1.5;color:#d6a879}
+#salesQuoteForm :is([data-q-price],[data-q-currency],[data-q-profit]):disabled,
+#salesQuoteForm [data-q-price]:read-only{cursor:default!important;opacity:.76!important;background:rgba(120,155,185,.10)!important;border-style:dashed!important}
+#salesQuoteForm .ggv3-catalog-locked [data-find-price]{opacity:.38;cursor:not-allowed}
+#salesQuoteForm .ggv3-catalog-locked [data-q-price]{font-weight:800!important}
+#salesQuoteForm .ggv3-catalog-locked{box-shadow:inset 3px 0 0 #8bb7d7}
+.ggv3-manager{display:grid;gap:16px;min-width:0}
+.ggv3-manager .sales-field{display:flex;flex-direction:column;gap:8px}
+.ggv3-manager .sales-field select,.ggv3-manager .sales-field input,.ggv3-manager .sales-field textarea{width:100%;min-height:42px;border-radius:10px;box-sizing:border-box}
+.ggv3-dep-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:13px;padding:15px;border:1px solid rgba(130,175,205,.22);border-radius:15px;background:rgba(111,155,185,.055)}
+.ggv3-dep-form[hidden]{display:none!important}
+.ggv3-dep-form .ggv3-buttons{grid-column:1/-1}
+.ggv3-buttons{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ggv3-dep-list{display:grid;gap:8px;max-height:42vh;overflow:auto}
+.ggv3-dep-item{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 15px;border:1px solid rgba(130,175,205,.22);border-radius:12px;background:rgba(130,175,205,.055)}
+.ggv3-dep-item>div:first-child{display:grid;gap:5px;min-width:0;flex:1}
+.ggv3-dep-item strong{font-size:12px;font-weight:800;overflow-wrap:anywhere}
+.ggv3-dep-item small{font-size:11px;opacity:.75;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:730px){.ggv3-dep-form{grid-template-columns:1fr}.ggv3-dep-item{flex-direction:column;align-items:stretch}}
