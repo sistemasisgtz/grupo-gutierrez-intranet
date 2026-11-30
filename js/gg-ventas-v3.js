@@ -252,15 +252,21 @@
     for(const row of rows){
       const id=row.dataset.productId;
       const found=prices.find(p=>p.product_id===id) || S().state.products.find(p=>p.id===id);
-      if(!found || found.unit_price==null || !Number.isFinite(Number(found.unit_price)))throw Error('Producto sin precio válido. Corrige su catálogo.');
-      const given=money($('[data-q-price]',row).value);
-      const expected=money(found.unit_price);
+      if(!found)throw Error('No se encontró el producto en el catálogo.');
+      const raw = $('[data-q-price]',row).value;
+      if(raw.trim()==='' || !Number.isFinite(Number(raw)) || Number(raw)<0)
+        throw Error('Indica un precio válido para el producto de catálogo.');
+      const given=money(raw);
+      const expected=money(found.unit_price == null ? 0 : found.unit_price);
       const currency=($('[data-q-currency]',row).value||'M.N.').toUpperCase();
       const curr=(found.currency || 'M.N.').toUpperCase();
       // Se conserva el precio histórico de cotizaciones existentes, sin permitir editarlo.
       const unchanged=Boolean(originalId && row.dataset.itemId && row.dataset.ggv3OriginalPrice===given && row.dataset.ggv3OriginalCurrency===currency);
-      if(!unchanged && (given!==expected || currency!==curr)){
-        throw Error('El precio de catálogo cambió o fue modificado. Vuelve a seleccionar el producto para actualizarlo.');
+      // V3.1: el importe final puede subir mediante el porcentaje de ganancia.
+      // El precio de catálogo nunca se puede reducir cuando es mayor que 0.
+      // Si la tarifa es $0 o no está asignada, permite un precio manual >= 0.
+      if(!unchanged && (Number(given)+0.00001<Number(expected) || (Number(expected)>0 && currency!==curr))){
+        throw Error('El precio final no puede ser menor al original del grupo de precios.');
       }
     }
   }
@@ -288,15 +294,48 @@
     const currency=$('[data-q-currency]',row);
     const profit=$('[data-q-profit]',row);
     const lookup=$('[data-find-price]',row);
-    row.classList.toggle('ggv3-catalog-locked',linked);
-    if(price){price.readOnly=linked;price.title=linked?'Precio del catálogo: no editable':'Precio manual';}
-    if(currency){currency.disabled=linked;currency.title=linked?'Moneda registrada en catálogo':'';}
-    if(profit){profit.disabled=linked;profit.title=linked?'Ganancia bloqueada: producto de catálogo':'';if(linked)profit.value='';}
-    if(lookup){lookup.disabled=linked;lookup.title=linked?'Selecciona otro producto para cambiar el precio':'Buscar precio';}
+    const product=linked ? S().state.products.find(p=>p.id===row.dataset.productId) : null;
+    const pg=$('#salesQPriceGroup')?.value;
+    const groupPrice=linked ? S().state.prices.find(p=>p.price_group_id===pg && p.product_id===row.dataset.productId) : null;
+    const tariff=groupPrice||product;
+    const original=Number(tariff?.unit_price ?? 0);
+    const validOriginal=Number.isFinite(original) && original>=0 ? original : 0;
+    const snap = item?.catalog_base_price_at_quote;
+    const reference = snap == null ? validOriginal : Number(snap);
+    const safeReference = Number.isFinite(reference) && reference>=0 ? reference : validOriginal;
+    const locked=linked && safeReference>0;
+    row.classList.toggle('ggv3-catalog-locked',locked);
+    row.classList.toggle('ggv31-zero-price',linked&&!locked);
+
+    if(linked){
+      const prev=row.dataset.ggv31BaseProductId;
+      if(prev!==row.dataset.productId){
+        row.dataset.ggBasePrice=money(safeReference);
+        row.dataset.ggv31BaseProductId=row.dataset.productId;
+      }
+      row.dataset.ggv31CatalogPrice=money(safeReference);
+      row.dataset.ggv31CatalogCurrency=String(item?.catalog_base_currency_at_quote || tariff?.currency || 'M.N.').toUpperCase();
+    }else{
+      delete row.dataset.ggv31CatalogPrice;
+      delete row.dataset.ggv31CatalogCurrency;
+      delete row.dataset.ggv31BaseProductId;
+    }
+    if(price){
+      price.readOnly=locked;
+      price.title=locked?'Precio original protegido; usa % Ganancia para aumentar el importe':'Precio editable';
+    }
+    if(currency){
+      currency.disabled=locked;
+      currency.title=locked?'Moneda original del catálogo':'Moneda editable';
+    }
+    // El porcentaje nunca se bloquea por ser partida del catálogo.
+    if(profit){profit.disabled=false;profit.title='Ganancia adicional sobre el precio original';}
+    if(lookup){lookup.disabled=locked;lookup.title=locked?'Usa la lupa de producto para elegir otro':'Buscar precio';}
     if(linked && item?.id && !row.dataset.ggv3OriginalPrice){
       row.dataset.ggv3OriginalPrice=money(item.unit_price);
       row.dataset.ggv3OriginalCurrency=String(item.currency || 'M.N.').toUpperCase();
     }
+    window.GGSalesQuoteV31?.updateReference?.(row);
   }
   function decorateRow(row,item={}){
     if(row)lockCatalogRow(row,item);

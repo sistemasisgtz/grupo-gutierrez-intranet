@@ -136,13 +136,18 @@
         const price = row.querySelector("[data-q-price]");
         if (!price) return;
 
-        row.dataset.ggBasePrice = price.value;
+        row.dataset.ggBasePrice = row.dataset.ggv31CatalogPrice ?? price.value;
 
         const wrap = document.createElement("div");
         wrap.className = "gg-price-profit";
 
         price.parentNode.insertBefore(wrap, price);
         wrap.appendChild(price);
+        const original = document.createElement('small');
+        original.className='ggv31-original-price';
+        original.textContent='Precio original del grupo: — (partida manual)';
+        wrap.insertBefore(original,price);
+        window.GGSalesQuoteV31?.updateReference?.(row);
 
         const label = document.createElement("label");
         label.className = "gg-profit-field";
@@ -159,6 +164,15 @@
         input.step = "0.01";
         input.placeholder = "Ganancia";
         input.dataset.qProfit = "";
+        // Al reabrir una cotización, reconstruir el porcentaje desde el
+        // precio original guardado, sin modificar el precio final histórico.
+        const catalogBase = Number(row.dataset.ggv31CatalogPrice);
+        const finalPrice = Number(price.value);
+        if (row.dataset.productId && Number.isFinite(catalogBase) && catalogBase>0 &&
+            Number.isFinite(finalPrice) && finalPrice>=catalogBase) {
+          const pct = (finalPrice/catalogBase - 1)*100;
+          if(pct>0)input.value=pct.toFixed(2);
+        }
 
         label.append(text, input);
         wrap.appendChild(label);
@@ -295,7 +309,7 @@
         return;
       }
 
-      const products = s.state.products.filter(
+      const products = () => s.state.products.filter(
         p => p.active !== false && p.group_id === group
       );
 
@@ -329,14 +343,21 @@
           function render() {
             const filter = s.normalize(search.value);
 
-            const matches = products.filter(p =>
+            const matches = products().filter(p =>
               !filter ||
               s.normalize(
                 `${p.code || ""} ${p.description || ""}`
               ).includes(filter)
             );
 
-            list.innerHTML = matches.map(p => `
+            list.innerHTML = matches.map(p => {
+              const priceGroup = document.getElementById('salesQPriceGroup')?.value;
+              const selectedGroupPrice = quote ? s.state.prices.find(x =>
+                x.price_group_id === priceGroup && x.product_id === p.id
+              ) : null;
+              const displayPrice = selectedGroupPrice || p;
+              return `
+              <div class="ggv31-picker-item">
               <button
                 type="button"
                 class="sales-pick-row"
@@ -352,33 +373,42 @@
 
                 <em>
                   ${
-                    p.unit_price == null
+                    displayPrice.unit_price == null
                       ? "Sin precio asignado"
                       : `${s.escapeHtml(
                           s.money(
-                            Number(p.unit_price),
-                            p.currency || "M.N."
+                            Number(displayPrice.unit_price),
+                            displayPrice.currency || "M.N."
                           )
                         )} ${s.escapeHtml(
-                          p.currency || "M.N."
+                          displayPrice.currency || "M.N."
                         )}`
                   }
                 </em>
               </button>
-            `).join("") ||
+              <button type="button" class="ggv31-edit-product" data-gg-edit="${p.id}" title="Editar este producto sin salir de la cotización">Editar</button>
+              </div>
+            `;
+            }).join("") ||
               '<div class="sales-empty">Sin coincidencias.</div>';
           }
 
           search.addEventListener("input", render);
 
           list.addEventListener("click", e => {
+            const edit = e.target.closest('[data-gg-edit]');
+            if(edit){
+              e.preventDefault();
+              window.GGSalesQuoteV31?.editProduct?.(edit.dataset.ggEdit,render);
+              return;
+            }
             const pick = e.target.closest(
               "[data-gg-pick]"
             );
 
             if (!pick || !row.isConnected) return;
 
-            const p = products.find(
+            const p = products().find(
               x => x.id === pick.dataset.ggPick
             );
 
