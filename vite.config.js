@@ -9,6 +9,7 @@ export default defineConfig({
         rollupOptions: {
 
             input: {
+                creditosEquipo: resolve(__dirname, "creditos.html"),
     organigramaEmpleados: resolve(__dirname, "organigrama-empleados.html"),
                 nomina: resolve(__dirname,"nomina.html"),
 
