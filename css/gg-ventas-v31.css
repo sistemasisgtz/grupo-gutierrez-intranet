@@ -17,3 +17,26 @@
 .ggv31-form-error{font-size:11px;color:#e49a8e;min-height:14px}
 .ggv31-editor-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
 @media(max-width:650px){.ggv31-editor-grid{grid-template-columns:1fr}.ggv31-editor-grid label.wide{grid-column:auto}.ggv31-picker-item{gap:4px}.ggv31-edit-product{padding:7px}}
+
+/* GG V4 · Cotizaciones */
+#salesQuoteForm{display:grid;gap:13px;min-width:0}
+#salesQuoteForm .gg4-section{min-width:0;padding:14px;border:1px solid rgba(120,155,185,.28);border-radius:13px;background:rgba(100,145,190,.055)}
+#salesQuoteForm .gg4-section-title{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);margin-bottom:12px}
+#salesQuoteForm .gg4-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start;gap:12px!important}
+#salesQuoteForm .gg4-grid>.sales-field{display:flex;flex-direction:column;min-width:0;gap:5px;align-self:start}
+#salesQuoteForm .gg4-grid>.sales-field>label{font-size:11px;min-height:20px;display:flex;align-items:center;line-height:1.2;margin:0}
+#salesQuoteForm .gg4-grid>.sales-field>small{font-size:10px}
+#salesQuoteForm .gg4-grid>.sales-field>:is(input:not([type=checkbox]),select){width:100%;min-width:0;max-width:100%;height:40px;box-sizing:border-box;font-size:12px}
+#salesQuoteForm .gg4-grid>.sales-toggle{margin-top:25px;align-self:start}
+#salesQuoteForm .gg4-grid .sales-plus-link{font-size:10px;align-self:flex-start}
+#salesQuoteForm .gg4-lines{background:rgba(30,160,135,.07);border-color:rgba(30,160,135,.34)}
+#salesQuoteForm .gg4-lines .sales-lines-head{margin-top:0}
+#salesQuoteForm #salesQItems{min-width:0;overflow-x:auto;padding-bottom:5px}
+#salesQuoteForm #salesQItems .sales-line{min-width:865px;grid-template-columns:30px 60px 63px 85px minmax(175px,1fr) 30px 105px 96px 70px 30px;align-items:start;padding:9px;background:rgba(120,155,185,.055);border:1px solid rgba(120,155,185,.18);border-radius:9px}
+#salesQuoteForm #salesQItems .sales-line>*{min-width:0;box-sizing:border-box}
+.gg4-eye{display:inline-flex!important;align-items:center;justify-content:center;gap:6px}
+.gg4-preview{width:min(1100px,95vw);height:92vh;max-width:95vw;max-height:92vh;padding:0;border:1px solid #506078;border-radius:14px;background:#171e2b;color:#edf2f8;overflow:hidden}
+.gg4-preview[open]{display:flex;flex-direction:column}.gg4-preview::backdrop{background:rgba(0,0,0,.72)}
+.gg4-preview header{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;gap:12px}.gg4-preview header small{display:block;font-size:11px;color:#a9b8c7;margin-top:3px}.gg4-preview-body{flex:1;min-height:0;display:grid;place-items:center}.gg4-preview iframe{width:100%;height:100%;border:0;background:#fff}
+@media(max-width:850px){#salesQuoteForm .gg4-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:480px){#salesQuoteForm .gg4-grid{grid-template-columns:1fr!important}#salesQuoteForm .gg4-grid>.sales-toggle{margin-top:0}}

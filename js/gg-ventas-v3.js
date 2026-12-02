@@ -270,6 +270,16 @@
     }
   }
 
+  async function previewExtras(){
+    const extras=readExtras();
+    if(extras.error)throw Error(extras.error);
+    if(extras.show_dependency){
+      const {data,error}=await db().from(tableDeps).select('name,quote_text').eq('id',extras.dependency_id).eq('client_id',extras.client_id).single();
+      if(error)throw Error(error.message);
+      extras.dependency_snapshot=data;
+    }
+    return extras;
+  }
   async function saveExtras(quoteId){
     const extras=readExtras();
     if(extras.error)throw Error(extras.error);
@@ -344,7 +354,7 @@
     // ventas-mejoras vuelve a aplicar la protección al crear el input de ganancia.
   }
 
-  window.GGSalesQuoteV3={openDependencies,mountQuote,validateBeforeSave,saveExtras,decorateRow,lockCatalogRow};
+  window.GGSalesQuoteV3={openDependencies,mountQuote,validateBeforeSave,saveExtras,previewExtras,decorateRow,lockCatalogRow};
   document.addEventListener('ggsales:ready',()=>{
     // Protección adicional ante interacciones posteriores al alta de una fila.
     document.addEventListener('input',e=>{

@@ -307,6 +307,7 @@ function renderList(){
 
                         <td class="actions">
 
+                            <button class="sales-mini gg4-eye" data-q-preview="${quote.id}" title="Vista previa" aria-label="Vista previa"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             <button
                                 class="sales-mini"
                                 data-q-pdf="${quote.id}"
@@ -375,6 +376,7 @@ function renderList(){
 async function listClick(event){
     const button=event.target.closest(
         `
+            [data-q-preview],
             [data-q-pdf],
             [data-q-edit],
             [data-q-copy],
@@ -387,7 +389,7 @@ async function listClick(event){
     if(!button)return;
 
     const id=
-        button.dataset.qPdf
+        button.dataset.qPreview || button.dataset.qPdf
         ||
         button.dataset.qEdit
         ||
@@ -405,6 +407,10 @@ async function listClick(event){
 
     try{
 
+        if(button.dataset.qPreview){
+            await showQuotePreview(()=>GGSalesPDF.quote(id,true));
+            return;
+        }
         if(button.dataset.qPdf){
             await GGSalesPDF.quote(id);
             return;
@@ -676,6 +682,9 @@ async function openCancelled(){
 
 function openQuoteForm(base=null,items=[],copy=false){
     const editing=Boolean(base)&&!copy;
+    const previousCompany=base?.company_id || base?.company_snapshot?.id || s.state.companies.find(c=>c.name===base?.company_snapshot?.name)?.id || s.state.formats.find(f=>f.id===base?.format_id)?.company_id;
+    const companies=s.state.companies.filter(c=>c.active!==false || c.id===previousCompany);
+    if(previousCompany && !companies.some(c=>c.id===previousCompany) && base?.company_snapshot) companies.push({...base.company_snapshot,id:previousCompany});
 
     const title=copy
         ?`Copiar ${base.folio}`
@@ -708,7 +717,8 @@ function openQuoteForm(base=null,items=[],copy=false){
                         :""
                 }
 
-                <div class="sales-grid three">
+                <section class="gg4-section gg4-header"><div class="gg4-section-title">01 · Datos de la cotización</div>
+                <div class="sales-grid three gg4-grid">
 
                     <div class="sales-field">
                         <label>Agente *</label>
@@ -717,6 +727,12 @@ function openQuoteForm(base=null,items=[],copy=false){
                         </select>
                     </div>
 
+                    <div class="sales-field">
+                        <label>Empresa emisora *</label>
+                        <select id="salesQCompany" required ${editing?'disabled':''}>
+                            ${options(companies,"name",previousCompany)}
+                        </select>
+                    </div>
                     <div class="sales-field">
                         <label>Grupo de productos *</label>
                         <select id="salesQProductGroup" required>
@@ -727,6 +743,13 @@ function openQuoteForm(base=null,items=[],copy=false){
                     <div class="sales-field">
                         <label>Grupo de precios *</label>
                         <select id="salesQPriceGroup" required></select>
+                    </div>
+
+                    <div class="sales-field">
+                        <label>Cliente *</label>
+                        <select id="salesQClient" required>
+                            ${options(s.state.clients,"legal_name",base?.client_id)}
+                        </select>
                     </div>
 
                     <div class="sales-field">
@@ -745,11 +768,40 @@ function openQuoteForm(base=null,items=[],copy=false){
                     </div>
 
                     <div class="sales-field">
-                        <label>Cliente *</label>
-                        <select id="salesQClient" required>
-                            ${options(s.state.clients,"legal_name",base?.client_id)}
-                        </select>
+                        <label>Fecha *</label>
+                        <input
+                            id="salesQDate"
+                            type="date"
+                            required
+                            value="${
+                                copy
+                                    ?s.todayISO()
+                                    :(base?.quote_date||s.todayISO())
+                            }"
+                        >
                     </div>
+
+                    <div class="sales-field">
+                        <label>Folio</label>
+                        <input
+                            id="salesQFolioPreview" readonly
+                            value="${
+                                copy||!base
+                                    ?"Al guardar"
+                                    :s.escapeHtml(base.folio)
+                            }"
+                        >
+                    </div>
+
+                    <label class="sales-toggle">
+                        <input
+                            id="salesQIva"
+                            type="checkbox"
+                            ${base?.iva_enabled===false?"":"checked"}
+                        >
+                        <span></span>
+                        IVA 16%
+                    </label>
 
                     <div class="sales-field ggv3-field">
                         <label>Contacto para esta cotización</label>
@@ -771,47 +823,12 @@ function openQuoteForm(base=null,items=[],copy=false){
 
                     <div class="ggv3-form-note" id="ggv3QuoteNotice" role="status"></div>
 
-                    <div class="sales-field">
-                        <label>Fecha *</label>
-                        <input
-                            id="salesQDate"
-                            type="date"
-                            required
-                            value="${
-                                copy
-                                    ?s.todayISO()
-                                    :(base?.quote_date||s.todayISO())
-                            }"
-                        >
-                    </div>
-
-                    <div class="sales-field">
-                        <label>Folio</label>
-                        <input
-                            readonly
-                            value="${
-                                copy||!base
-                                    ?"V-AUTOMÁTICO"
-                                    :s.escapeHtml(base.folio)
-                            }"
-                        >
-                    </div>
-
-                    <label class="sales-toggle">
-                        <input
-                            id="salesQIva"
-                            type="checkbox"
-                            ${base?.iva_enabled===false?"":"checked"}
-                        >
-                        <span></span>
-                        IVA 16%
-                    </label>
-
-                </div>
+                </div></section>
 
 
                 <!-- Plazos opcionales por partida · GG_VENTAS_2026_V2 -->
 
+                <section class="gg4-section gg4-lines"><div class="gg4-section-title">02 · Conceptos y precios</div>
                 <div class="sales-lines-head">
 
                     <div>
@@ -832,7 +849,7 @@ function openQuoteForm(base=null,items=[],copy=false){
                 </div>
 
 
-                <div id="salesQItems"></div>
+                <div id="salesQItems"></div></section>
 
                 <div
                     id="salesQTotals"
@@ -849,6 +866,7 @@ function openQuoteForm(base=null,items=[],copy=false){
             </form>
         `,
         footer:`
+            <button class="sales-btn gg4-eye" type="button" data-q-draft-preview><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> Vista previa</button>
             <button class="sales-btn" data-q-close>
                 Cancelar
             </button>
@@ -864,6 +882,20 @@ function openQuoteForm(base=null,items=[],copy=false){
         onOpen:root=>{
 
             root.querySelector("[data-q-close]").onclick=s.closeModal;
+            const form=root.querySelector('#salesQuoteForm');
+            const refreshFolio=()=>{
+                if(editing)return;
+                const company=s.state.companies.find(c=>c.id===value('salesQCompany'));
+                root.querySelector('#salesQFolioPreview').value=company?.folio_prefix ? company.folio_prefix+'-PENDIENTE' : 'Al guardar';
+            };
+            root.querySelector('#salesQCompany').addEventListener('change',refreshFolio);
+            form.addEventListener('ggv3:draftrestored',refreshFolio);
+            refreshFolio();
+            root.querySelector('[data-q-draft-preview]').onclick=async()=>{
+                if(!form.reportValidity())return;
+                try{await showQuotePreview(()=>draftQuotePdf(base,editing));}
+                catch(e){s.toast(e.message,true);}
+            };
 
             if(root.querySelector("#salesQCopyPicker")){
                 root.querySelector("#salesQCopyPicker").onclick=openCopySelector;
@@ -923,12 +955,13 @@ function openQuoteForm(base=null,items=[],copy=false){
                 isCopy: copy,
                 addLine
             });
+            form.dataset.gg4Loading="1";
             GGSalesQuoteV3.mountQuote(root,base,copy).catch(error=>{
                 const note=root.querySelector('#ggv3QuoteNotice');
                 if(note)note.textContent='Error de campos adicionales: '+error.message;
                 const form=root.querySelector('#salesQuoteForm');
                 if(form)form.dataset.ggv3LoadError='1';
-            });
+            }).finally(()=>{delete form.dataset.gg4Loading;});
         }
     });
 }
@@ -1032,6 +1065,7 @@ function refreshPriceGroupOptions(selected=""){
         "name",
         selected
     );
+    if(!select.value && rows.length)select.value=rows[0].id;
 }
 
 function addLine(item={}){
@@ -1163,9 +1197,14 @@ function addLine(item={}){
     );
 
     const row=host.lastElementChild;
+    if(item.profit_percent!=null){
+        row.dataset.gg4SavedProfit=String(item.profit_percent);
+        row.dataset.gg4SavedBase=String(item.profit_base_price ?? item.unit_price);
+    }
     if(item.ggv32Copy && item.product_id){
         const info=window.GGSalesQuoteV31?.catalogInfo(item.product_id);
         if(info && (info.price>0 || Number(item.catalog_base_price_at_quote)>0)){
+            delete row.dataset.gg4SavedProfit; delete row.dataset.gg4SavedBase;
             window.GGSalesQuoteV31.applyProduct(row,info.product);
         }else{
             GGSalesQuoteV3.decorateRow(row,{...item,catalog_base_price_at_quote:null,catalog_base_currency_at_quote:null});
@@ -1742,12 +1781,40 @@ function ggQuoteDays(raw){
             :NaN;
 }
 
-async function saveQuote(event,id){
-    event.preventDefault();
-
-    const message=document.getElementById("salesQMsg");
-
-    const items=[
+async function showQuotePreview(makeBlob){
+    const dialog=document.createElement('dialog');
+    dialog.className='gg4-preview';
+    dialog.innerHTML='<header><div><strong>Vista previa del PDF</strong><small>Sin descargar ni guardar cambios</small></div><button class="sales-btn" type="button" aria-label="Cerrar vista previa">Cerrar ×</button></header><div class="gg4-preview-body" role="status">Generando PDF…</div>';
+    document.body.append(dialog);
+    let url;
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
+    try{
+        dialog.showModal();
+        const blob=await makeBlob();
+        if(!dialog.isConnected)return;
+        url=URL.createObjectURL(blob);
+        const frame=document.createElement('iframe');frame.title='Vista previa de cotización';frame.src=url;
+        dialog.querySelector('.gg4-preview-body').replaceChildren(frame);
+    }catch(e){if(dialog.open)dialog.close();else dialog.remove();throw e;}
+}
+async function draftQuotePdf(base,editing){
+    if(document.getElementById('salesQuoteForm').dataset.gg4Loading)throw Error('Espera a que se carguen los datos adicionales.');
+    const items=collectQuoteItems();
+    if(!items.length || items.some(i=>i.quantity<=0 || !i.description || !Number.isFinite(i.unit_price) || i.unit_price<0 || Number.isNaN(i.delivery_days)))throw Error('Revisa las partidas y los plazos.');
+    await GGSalesQuoteV3.validateBeforeSave(items,editing?base.id:null);
+    const company=s.state.companies.find(c=>c.id===value('salesQCompany'));
+    const selected=editing?base.company_snapshot:company;
+    const format=s.state.formats.find(f=>f.id===value('salesQFormat'));
+    const client=s.state.clients.find(c=>c.id===value('salesQClient'));
+    const agent=s.state.agents.find(a=>a.id===value('salesQAgent'));
+    if(!selected || !format || !client || !agent)throw Error('Completa empresa, formato, cliente y agente.');
+    if(!editing && !company?.folio_prefix)throw Error('Configura primero el folio de la empresa.');
+    const salesV3=await GGSalesQuoteV3.previewExtras();
+    return GGSalesPDF.quoteDraft({salesV3,folio:editing?base.folio:company.folio_prefix+'-PENDIENTE',date:value('salesQDate'),status:editing?base.status:'pending',agent:agent.name,client,company:selected,companyDetails:GGSalesPlus.companyDetails(format.id,company?.id || selected?.id,selected),format,items:items.map(i=>({...i,line_total:Math.round(i.quantity*i.unit_price*100)/100})),ivaEnabled:document.getElementById('salesQIva').checked,ivaRate:.16,source:null,remissionDetail:editing?base.remission_detail||'':''});
+}
+function collectQuoteItems(){
+    return [
         ...document.querySelectorAll(
             "#salesQItems .sales-line"
         )
@@ -1760,8 +1827,22 @@ async function saveQuote(event,id){
         code:row.querySelector("[data-q-code]").value.trim(),
         description:row.querySelector("[data-q-desc]").value.trim(),
         unit_price:Number(row.querySelector("[data-q-price]").value||0),
-        currency:row.querySelector("[data-q-currency]").value
+        currency:row.querySelector("[data-q-currency]").value,
+        profit_percent: row.querySelector('[data-q-profit]')?.value!=='' && row.querySelector('[data-q-profit]') ? Number(row.querySelector('[data-q-profit]').value) : (row.dataset.gg4SavedProfit==null?null:Number(row.dataset.gg4SavedProfit)),
+        profit_base_price: row.dataset.ggBasePrice==='' || row.dataset.ggBasePrice==null ? (row.dataset.gg4SavedBase==null?null:Number(row.dataset.gg4SavedBase)) : Number(row.dataset.ggBasePrice),
+        delivery_days:ggQuoteDays(row.querySelector('[data-q-delivery]').value)
     }));
+}
+
+async function saveQuote(event,id){
+    event.preventDefault();
+
+    const message=document.getElementById("salesQMsg");
+    const submit=document.querySelector('[type="submit"][form="salesQuoteForm"]');
+    if(submit?.disabled)return;
+    let persisted=false;
+
+    const items=collectQuoteItems();
 
     if(
         items.some(
@@ -1810,12 +1891,17 @@ async function saveQuote(event,id){
     }
 
     try{
+        if(submit)submit.disabled=true;
+        if(document.getElementById('salesQuoteForm').dataset.gg4Loading)throw Error('Espera a que se carguen los datos adicionales.');
+        if(!value('salesQCompany'))throw Error('Selecciona la empresa emisora.');
+        if(!id && !s.state.companies.find(c=>c.id===value('salesQCompany'))?.folio_prefix)throw Error('Configura el FOLIO de esta empresa antes de guardar.');
         await GGSalesQuoteV3.validateBeforeSave(items,id);
         const beganAt = new Date().toISOString();
-        const {data,error}=await s.db.rpc("sales_save_quote",
+        const {data,error}=await s.db.rpc("sales_save_quote_v4",
             {
                 p_quote_id:id,
                 p_header:{
+                    company_id:value("salesQCompany"),
                     agent_id:value("salesQAgent"),
                     product_group_id:value("salesQProductGroup"),
                     price_group_id:value("salesQPriceGroup"),
@@ -1830,6 +1916,7 @@ async function saveQuote(event,id){
         );
 
         if(error)throw error;
+        persisted=true;
 
         // GGSalesPlus devuelve el ID exacto
         // de la cotización que acaba de guardar.
@@ -1891,8 +1978,9 @@ async function saveQuote(event,id){
 
     }catch(error){
         console.error(error);
-        message.textContent=error.message;
-    }
+        message.textContent=error.message+(persisted?" · La cotización ya se guardó. Reabre desde el listado; no dupliques.":"");
+        if(persisted)await loadQuotes();
+    }finally{if(submit && !persisted)submit.disabled=false;}
 }
 
 function options(rows,label,selected=""){

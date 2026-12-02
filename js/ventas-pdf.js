@@ -83,6 +83,7 @@
     window.GGSalesPDF = {
 
         quote,
+        quoteDraft,
 
         remission,
 
@@ -323,7 +324,7 @@
     // =========================================================
 
     async function quote(
-        id
+        id, preview=false
     ) {
 
 
@@ -393,8 +394,9 @@
             .maybeSingle();
         if (extrasError) throw new Error('Datos adicionales de cotización: ' + extrasError.message);
 
-        await renderCommercialPdf({
+        return await renderCommercialPdf({
 
+            preview,
             salesV3,
 
             kind:
@@ -421,7 +423,7 @@
             companyDetails:
                 GGSalesPlus.companyDetails(
                     q.format_id,
-                    q.company_id,
+                    q.company_id || q.company_snapshot?.id,
                     q.company_snapshot
                 ),
 
@@ -452,6 +454,11 @@
 
     }
 
+
+    async function quoteDraft(data){
+        await ensureLib();
+        return renderCommercialPdf({...data, kind:"COTIZACIÓN", preview:true});
+    }
 
     // =========================================================
     // REMISIÓN
@@ -891,6 +898,7 @@
         );
 
 
+        if(data.preview) return doc.output("blob");
         doc.save(
             data.filename
         );

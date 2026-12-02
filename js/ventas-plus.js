@@ -104,6 +104,7 @@
         ].map(row => {
 
           const obj = {
+            profitBase: row.dataset.ggBasePrice ?? row.dataset.gg4SavedBase ?? null,
             itemId: row.dataset.itemId || "",
             productId: row.dataset.productId || ""
           };
@@ -160,6 +161,8 @@
       // Recuperar los días SOLO en cotizaciones.
       ...(prefix==="q"?{
 
+        profit_percent:field("profit")===""?null:Number(field("profit")),
+        profit_base_price:row.profitBase==null?null:Number(row.profitBase),
         delivery_days:
             field("delivery")===""
                 ?null
@@ -277,6 +280,7 @@
         "[data-r-qty],[data-r-price]," +
         "[data-o-qty],[data-o-price]"
       )) {
+        if(el.matches("[data-q-price]"))return; // addLine ya calcula y conserva la base de ganancia
         el.dispatchEvent(
           new Event("input", {
             bubbles: true
@@ -1316,8 +1320,8 @@
 
     const id =
       companyId ||
-      format?.company_id ||
       snapshot?.id ||
+      format?.company_id ||
       null;
 
     return S().state.companies.find(

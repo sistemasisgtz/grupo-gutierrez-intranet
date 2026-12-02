@@ -136,7 +136,7 @@
         const price = row.querySelector("[data-q-price]");
         if (!price) return;
 
-        row.dataset.ggBasePrice = Number(row.dataset.ggv31CatalogPrice)>0 ? row.dataset.ggv31CatalogPrice : price.value;
+        row.dataset.ggBasePrice = row.dataset.gg4SavedBase ?? (Number(row.dataset.ggv31CatalogPrice)>0 ? row.dataset.ggv31CatalogPrice : price.value);
 
         const wrap = document.createElement("div");
         wrap.className = "gg-price-profit";
@@ -168,6 +168,8 @@
           if(pct>0)input.value=pct.toFixed(2);
         }
 
+        if(row.dataset.gg4SavedProfit!=null) input.value=row.dataset.gg4SavedProfit;
+        delete row.dataset.gg4SavedProfit; delete row.dataset.gg4SavedBase;
         label.append(text, input);
         wrap.appendChild(label);
         window.GGSalesQuoteV3?.lockCatalogRow?.(row);

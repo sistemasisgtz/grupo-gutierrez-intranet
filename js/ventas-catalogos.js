@@ -1042,6 +1042,7 @@
                             "text",
                             true
                         )}
+                        <div class="sales-field"><label>FOLIO *</label><input id="salesCompanyFolio" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9_]{0,19}" placeholder="ISGTZ" style="text-transform:uppercase"><small>Prefijo único · sin espacios ni guiones</small></div>
 
 
                         <div class="sales-field">
@@ -1214,6 +1215,7 @@
                                     company.name
                                 );
 
+                                set("salesCompanyFolio",company.folio_prefix||"");
                                 set(
                                     "salesCompanyLogoOld",
                                     company.logo_path
@@ -1306,6 +1308,7 @@
                         "salesCompanyName"
                     ),
 
+                folio_prefix:value("salesCompanyFolio").toUpperCase(),
                 logo_path: path,
 
                 company_details:
@@ -1444,7 +1447,7 @@
                     <div class="sales-grid two">
 
 
-                        <div class="sales-field">
+                        ${type==="quote"?'<div class="sales-field"><label>Empresa emisora</label><small>Se elige al crear cada cotización.</small><input type="hidden" id="salesFormatCompany"></div>':`                        <div class="sales-field">
 
                             <label>
                                 Empresa *
@@ -1466,6 +1469,7 @@
                         </div>
 
 
+`}
                         ${field(
                             "Nombre del formato *",
                             "salesFormatName",
@@ -1660,7 +1664,7 @@
 
                                             <small>
                                                 ${
-                                                    s.escapeHtml(
+                                                    type==="quote" ? "Empresa elegida en cotización" : s.escapeHtml(
 
                                                         s.byId(
                                                             "companies",
@@ -1807,10 +1811,7 @@
                 document_type:
                     type,
 
-                company_id:
-                    value(
-                        "salesFormatCompany"
-                    ),
+                ...(type==="quote" ? (id?{}:{company_id:null}) : {company_id:value("salesFormatCompany")}),
 
                 name:
                     value(
