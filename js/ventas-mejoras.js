@@ -317,6 +317,7 @@
         wide: true,
 
         body: `
+          ${quote?'<button type="button" class="sales-btn primary" data-gg-create-product>+ Nuevo producto</button>':''}
           <input
             class="sales-modal-search"
             type="search"
@@ -391,6 +392,7 @@
               '<div class="sales-empty">Sin coincidencias.</div>';
           }
 
+          layer.querySelector("[data-gg-create-product]")?.addEventListener("click",()=>GGSalesPlus.quickProduct(document.getElementById("salesQuoteForm"),render));
           search.addEventListener("input", render);
 
           list.addEventListener("click", e => {

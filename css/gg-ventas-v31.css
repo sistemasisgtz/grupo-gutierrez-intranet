@@ -40,3 +40,26 @@
 .gg4-preview header{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;gap:12px}.gg4-preview header small{display:block;font-size:11px;color:#a9b8c7;margin-top:3px}.gg4-preview-body{flex:1;min-height:0;display:grid;place-items:center}.gg4-preview iframe{width:100%;height:100%;border:0;background:#fff}
 @media(max-width:850px){#salesQuoteForm .gg4-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:480px){#salesQuoteForm .gg4-grid{grid-template-columns:1fr!important}#salesQuoteForm .gg4-grid>.sales-toggle{margin-top:0}}
+
+/* GG VENTAS V5 · remisiones, ODC y orden de partidas */
+.gg5-form .gg5-heading{font-size:11px;font-weight:800;letter-spacing:.075em;color:var(--muted);margin:4px 0 12px}
+.gg5-form>.sales-grid.three{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start;gap:12px!important;border:1px solid rgba(120,155,185,.28);border-radius:13px;padding:14px;background:rgba(100,145,190,.055);margin-bottom:12px}
+.gg5-form>.sales-grid.three>.sales-field{min-width:0;display:flex;flex-direction:column;gap:5px;align-self:start}
+.gg5-form>.sales-grid.three>.sales-field>label{font-size:11px;min-height:20px;display:flex;align-items:center;line-height:1.2;margin:0}
+.gg5-form>.sales-grid.three>.sales-field>:is(input,select){width:100%;min-width:0;max-width:100%;height:40px;box-sizing:border-box;font-size:12px}
+.gg5-form>.sales-grid.three>.sales-toggle{margin-top:25px;align-self:start}
+.gg5-form .sales-plus-address{border:1px solid rgba(120,155,185,.28);border-radius:12px;padding:12px;margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.gg5-form .sales-plus-address>.sales-plus-inline,.gg5-form .sales-plus-address>small,.gg5-form .sales-plus-address>textarea{grid-column:1/-1}
+.gg5-form .sales-plus-address>select{grid-column:1/-1;max-width:100%;min-width:0}
+.gg5-lines{min-width:0;padding:13px;border:1px solid rgba(30,160,135,.34);border-radius:13px;background:rgba(30,160,135,.07);margin:12px 0}
+.gg5-lines .sales-lines-head{margin-top:0}.gg5-lines .sales-table-wrap{overflow-x:auto}
+.gg5-order{display:flex;gap:5px;align-items:center;grid-column:1/-1;min-width:0;margin:1px 0 3px;font-size:11px;font-weight:700;color:var(--muted)}
+.gg5-order span{margin-right:5px}.gg5-order button{min-width:26px;min-height:24px;padding:2px 6px}.gg5-order button:disabled{opacity:.3;cursor:default}
+[data-gg5-order-cell] .gg5-order{flex-wrap:wrap;min-width:90px}[data-gg5-order-cell] .gg5-order span{flex-basis:100%}
+#salesRItems .sales-line{grid-template-columns:32px minmax(52px,.6fr) minmax(55px,.6fr) minmax(65px,.8fr) minmax(140px,2fr) minmax(75px,.8fr) minmax(75px,.8fr) minmax(60px,.65fr) 32px}
+#salesOItems .sales-line{grid-template-columns:32px minmax(55px,.65fr) minmax(70px,.8fr) minmax(150px,2fr) minmax(75px,.8fr) minmax(75px,.8fr) minmax(60px,.65fr) 32px}
+#salesRItems .sales-line>*,#salesOItems .sales-line>*{min-width:0;box-sizing:border-box}
+#salesRItems .sales-line,#salesOItems .sales-line{padding:8px;border:1px solid rgba(120,155,185,.2);border-radius:8px}
+@media(max-width:1000px){#salesRItems .sales-line,#salesOItems .sales-line{grid-template-columns:repeat(3,minmax(0,1fr))}#salesRItems textarea,#salesOItems textarea{grid-column:1/-1}}
+@media(max-width:850px){.gg5-form>.sales-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:480px){.gg5-form>.sales-grid.three,.gg5-form .sales-plus-address{grid-template-columns:1fr!important}.gg5-form>.sales-grid.three>.sales-toggle{margin-top:0}#salesRItems .sales-line,#salesOItems .sales-line{grid-template-columns:repeat(2,minmax(0,1fr))}}

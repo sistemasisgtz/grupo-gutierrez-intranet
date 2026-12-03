@@ -32,6 +32,7 @@
       form: "salesRForm",
       prefix: "r",
       area: "salesRItems",
+      group: "salesRGroup",
       party: "salesRClient",
       type: "delivery"
     },
@@ -266,6 +267,7 @@
 
         if (input) {
           input.value = saved.quantity;
+          row.parentElement.append(row);
         }
       });
     }
@@ -326,6 +328,10 @@
   async function addressList(type, entityId) {
     if (!entityId) return [];
 
+    if(type==='delivery'){
+      const {data,error}=await db().from('sales_client_delivery_addresses_v5').select('*').eq('client_id',entityId).order('label');
+      if(error)throw error;return data||[];
+    }
     const { data, error } = await db()
       .from("sales_user_addresses")
       .select("*")
@@ -421,6 +427,7 @@
         select.value = selectedId;
       }
 
+      if(!selectedId){const current=section.querySelector('#salesPlusAddress')?.value;const match=rows.find(r=>r.address===current);if(match)select.value=match.id;}
       select.onchange = () => {
         const entry = rows.find(
           row => row.id === select.value
@@ -734,7 +741,7 @@
   // ALTA RÁPIDA DE PRODUCTOS
   // ========================================
 
-  function quickProduct(form) {
+  function quickProduct(form,afterSave=()=>{}) {
 
     const groupId = val(
       "salesQProductGroup",
@@ -931,6 +938,7 @@
             await S().reload("products");
 
             S().closeNestedModal(layer);
+            afterSave();
 
             notify(
               "Producto registrado. Ya aparece en la búsqueda."
@@ -1037,9 +1045,13 @@
         );
       }
 
-      const section = form.querySelector(
-        "[data-address-kind]"
-      );
+      const section = form.querySelector("[data-address-kind]");
+      if(config.type==='delivery'){
+        section.querySelector('[data-plus-manage]').remove();
+        section.querySelector('small').textContent='Administra las direcciones en Ventas → Clientes. Puedes conservar o ajustar la dirección para este documento sin modificar el catálogo.';
+        section.querySelector('#salesPlusAddress').placeholder='Selecciona una dirección del cliente';
+        section.insertAdjacentHTML('beforeend',`<div class="sales-field"><label for="salesDeliveryRecipient">Recibe (opcional)</label><input id="salesDeliveryRecipient" maxlength="160" value="${esc(base?.delivery_recipient||'')}" placeholder="Nombre de quien recibe"></div>`);
+      }
 
       const getEntityId = () =>
         options.entityId ||
@@ -1053,6 +1065,7 @@
         if (changed && config.type==='delivery') {
           const input=section.querySelector('#salesPlusAddress');
           if (input) input.value='';
+          const receiver=section.querySelector('#salesDeliveryRecipient');if(receiver)receiver.value='';
         }
         if (config.type==='delivery') {
           const unlocked=Boolean(entity);
@@ -1063,9 +1076,8 @@
         fillAddressOptions(section,config.type,entity);
       };
 
-      section.querySelector(
-        "[data-plus-manage]"
-      ).onclick = () =>
+      const manageButton=section.querySelector("[data-plus-manage]");
+      if(manageButton)manageButton.onclick = () =>
         manageAddresses(
           section,
           config.type,
@@ -1082,6 +1094,8 @@
 
       refresh();
     }
+
+    window.GGSalesV5?.mountForm(form,kind);
 
     // SOLO LOS DOCUMENTOS NUEVOS
     // TIENEN BORRADOR AUTOMÁTICO
@@ -1318,17 +1332,9 @@
       item => item.id === formatId
     );
 
-    const id =
-      companyId ||
-      snapshot?.id ||
-      format?.company_id ||
-      null;
-
-    return S().state.companies.find(
-      company => company.id === id
-    )?.company_details ||
-      snapshot?.company_details ||
-      "";
+    const companies=S().state.companies;
+    const company=companies.find(c=>c.id===snapshot?.id) || companies.find(c=>c.id===companyId) || companies.find(c=>c.id===format?.company_id) || companies.find(c=>c.name===snapshot?.name);
+    return company?.company_details || snapshot?.company_details || "";
   }
 
   function mountCompany(root) {
@@ -1407,6 +1413,7 @@
     }
 
     return {
+      delivery_recipient: val("salesDeliveryRecipient"),
       delivery_address:
         val("salesPlusAddress")
     };
@@ -1611,7 +1618,8 @@
     mountCompany,
     saved,
     companyDetails,
-    extraPayload
+    extraPayload,
+    quickProduct
   };
 
 })();

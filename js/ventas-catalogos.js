@@ -257,6 +257,7 @@
                                     Editar
                                 </button>
 
+                                <button type="button" class="sales-mini" data-delivery-client="${client.id}">Direcciones de entrega</button>
                                 <button
                                     class="sales-mini danger"
                                     data-delete-client="${client.id}"
@@ -570,6 +571,8 @@
     ) {
 
 
+        const address=event.target.closest("[data-delivery-client]");
+        if(address){GGSalesV5.manageAddresses(address.dataset.deliveryClient);return;}
         const edit =
             event.target.closest(
                 "[data-edit-client]"

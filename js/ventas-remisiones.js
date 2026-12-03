@@ -43,6 +43,7 @@ function renderPanel(){
 
             <div class="sales-actions">
 
+                <button class="sales-btn" id="salesRemClients">Clientes</button>
                 <button class="sales-btn" id="salesRemFormats">
                     Formatos de Remisión
                 </button>
@@ -104,6 +105,7 @@ function renderPanel(){
         </div>
     `;
 
+    host.querySelector("#salesRemClients").onclick=()=>GGSalesCatalogs.openClients();
     host.querySelector("#salesRemFormats").onclick=
         ()=>GGSalesCatalogs.openFormats("remission");
 
@@ -202,6 +204,7 @@ function renderList(){
                                 </span>
                             </td>
                             <td class="actions">
+                                <button class="sales-mini gg4-eye" data-r-preview="${remission.id}" title="Vista previa" aria-label="Vista previa">${GGSalesV5.eye}</button>
                                 <button class="sales-mini" data-r-pdf="${remission.id}">PDF</button>
                                 <button class="sales-mini" data-r-edit="${remission.id}">Editar</button>
                                 ${
@@ -220,13 +223,13 @@ function renderList(){
 
 async function listClick(event){
     const button=event.target.closest(
-        "[data-r-pdf],[data-r-edit],[data-r-cancel]"
+        "[data-r-preview],[data-r-pdf],[data-r-edit],[data-r-cancel]"
     );
 
     if(!button)return;
 
     const id=
-        button.dataset.rPdf
+        button.dataset.rPreview || button.dataset.rPdf
         ||
         button.dataset.rEdit
         ||
@@ -237,6 +240,7 @@ async function listClick(event){
     if(!remission)return;
 
     try{
+        if(button.dataset.rPreview){await GGSalesPDF.preview(()=>GGSalesPDF.remission(id,true));return;}
         if(button.dataset.rPdf){
             await GGSalesPDF.remission(id);
             return;
@@ -462,6 +466,8 @@ async function openFromQuote(
         return;
     }
 
+    const rank=new Map(existingItems.map((item,index)=>[item.source_quote_item_id,index]));
+    fulfillment?.sort((a,b)=>(rank.get(a.quote_item_id)??Number.MAX_SAFE_INTEGER)-(rank.get(b.quote_item_id)??Number.MAX_SAFE_INTEGER));
     const existingMap=new Map(
         existingItems.map(
             item=>[
@@ -541,6 +547,7 @@ async function openFromQuote(
 
                         <thead>
                             <tr>
+                                <th>Partida / orden</th>
                                 <th>Clave</th>
                                 <th>Descripción</th>
                                 <th>Cotizado</th>
@@ -574,6 +581,7 @@ async function openFromQuote(
                                         data-currency="${item.currency}"
                                         data-old-id="${old?.id||""}"
                                     >
+                                        <td data-gg5-order-cell></td>
                                         <td>
                                             <strong>${s.escapeHtml(item.code)}</strong>
                                         </td>
@@ -620,6 +628,7 @@ async function openFromQuote(
             </form>
         `,
         footer:`
+            <button type="button" class="sales-btn gg4-eye" data-gg5-preview>${GGSalesV5.eye} Vista previa</button>
             <button class="sales-btn" data-close>
                 Cancelar
             </button>
@@ -632,6 +641,7 @@ async function openFromQuote(
             </button>
         `,
         onOpen:root=>{
+            GGSalesV5.bindPreview(root,"salesRQForm",()=>GGSalesV5.remissionDraft(existing,quote,collectFromQuote()));
             root.querySelector("[data-close]").onclick=s.closeModal;
 
             root.querySelector("#salesRQForm").onsubmit=event=>
@@ -650,12 +660,8 @@ async function openFromQuote(
     });
 }
 
-async function saveFromQuote(event,quote,id){
-    event.preventDefault();
-
-    const message=document.getElementById("salesRQMsg");
-
-    const items=[
+function collectFromQuote(){
+    return [
         ...document.querySelectorAll("[data-rq-line]")
     ]
     .map((row,index)=>({
@@ -672,7 +678,15 @@ async function saveFromQuote(event,quote,id){
     }))
     .filter(
         item=>item.quantity>0
-    );
+    ).map((item,index)=>({...item,position:index+1}));
+}
+
+async function saveFromQuote(event,quote,id){
+    event.preventDefault();
+
+    const message=document.getElementById("salesRQMsg");
+
+    const items=collectFromQuote();
 
     if(!items.length){
         message.textContent=
@@ -817,6 +831,7 @@ function openStandalone(base=null,items=[]){
             </form>
         `,
         footer:`
+            <button type="button" class="sales-btn gg4-eye" data-gg5-preview>${GGSalesV5.eye} Vista previa</button>
             <button class="sales-btn" data-close>
                 Cancelar
             </button>
@@ -829,6 +844,7 @@ function openStandalone(base=null,items=[]){
             </button>
         `,
         onOpen:root=>{
+            GGSalesV5.bindPreview(root,"salesRForm",()=>GGSalesV5.remissionDraft(base,null,collectStandalone()));
             root.querySelector("[data-close]").onclick=s.closeModal;
 
             root.querySelector("#salesRGroup").onchange=()=>{
@@ -1356,12 +1372,8 @@ function lookupStandalone(
 
 }
 
-async function saveStandalone(event,id){
-    event.preventDefault();
-
-    const message=document.getElementById("salesRMsg");
-
-    const items=[
+function collectStandalone(){
+    return [
         ...document.querySelectorAll("#salesRItems .sales-line")
     ].map((row,index)=>({
         id:row.dataset.itemId||null,
@@ -1375,6 +1387,14 @@ async function saveStandalone(event,id){
         unit_price:Number(row.querySelector("[data-r-price]").value||0),
         currency:row.querySelector("[data-r-currency]").value
     }));
+}
+
+async function saveStandalone(event,id){
+    event.preventDefault();
+
+    const message=document.getElementById("salesRMsg");
+
+    const items=collectStandalone();
 
     if(
         items.some(

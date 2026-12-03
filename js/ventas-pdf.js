@@ -86,6 +86,9 @@
         quoteDraft,
 
         remission,
+        remissionDraft,
+        purchaseOrderDraft,
+        preview: showPreview,
 
         purchaseOrder,
 
@@ -464,8 +467,29 @@
     // REMISIÓN
     // =========================================================
 
+    async function remissionDraft(data){
+        await ensureLib();
+        return renderCommercialPdf({...data, kind:"REMISIÓN", preview:true});
+    }
+    async function purchaseOrderDraft(order,items){
+        await ensureLib();
+        return renderPurchaseOrderPdf(order,items,true);
+    }
+    async function showPreview(makeBlob){
+        const dialog=document.createElement('dialog');
+        dialog.className='gg4-preview';
+        dialog.innerHTML='<header><div><strong>Vista previa del PDF</strong><small>Sin descargar ni guardar cambios</small></div><button type="button" class="sales-btn">Cerrar ×</button></header><div class="gg4-preview-body" role="status">Generando PDF…</div>';
+        document.body.append(dialog); let url;
+        dialog.querySelector('button').onclick=()=>dialog.close();
+        dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});
+        try{dialog.showModal();const blob=await makeBlob();if(!dialog.isConnected||!dialog.open)return;
+            url=URL.createObjectURL(blob);const frame=document.createElement('iframe');frame.title='Vista previa del PDF';frame.src=url;
+            dialog.querySelector('.gg4-preview-body').replaceChildren(frame);
+        }catch(e){if(dialog.open)dialog.close();else dialog.remove();throw e;}
+    }
+
     async function remission(
-        id
+        id, preview=false
     ) {
 
 
@@ -528,8 +552,9 @@
         }
 
 
-        await renderCommercialPdf({
-
+        return await renderCommercialPdf({
+            preview,
+            deliveryRecipient: r.delivery_recipient || "",
             kind:
                 "REMISIÓN",
 
@@ -593,7 +618,7 @@
     // =========================================================
 
     async function purchaseOrder(
-        id
+        id, preview=false
     ) {
 
 
@@ -656,13 +681,13 @@
         }
 
 
-        await renderPurchaseOrderPdf(
+        return await renderPurchaseOrderPdf(
 
             order,
 
             items
             ||
-            []
+            [], preview
 
         );
 
@@ -737,11 +762,11 @@
             if (value) y = drawCompactNote(doc, l, data, y, 'DEPENDENCIA', value);
         }
 
-        if (data.deliveryAddress) {
+        if (data.deliveryAddress || data.deliveryRecipient) {
             y = drawCompactNote(
                 doc, l, data, y,
                 "DIRECCIÓN DE ENTREGA",
-                data.deliveryAddress
+                data.deliveryAddress || "", data.deliveryRecipient || ""
             );
         }
 
@@ -912,7 +937,7 @@
 
     async function renderPurchaseOrderPdf(
         order,
-        items
+        items, preview=false
     ) {
 
 
@@ -1116,6 +1141,7 @@
         );
 
 
+        if(preview) return doc.output("blob");
         doc.save(
             `${order.folio}.pdf`
         );
@@ -2160,11 +2186,13 @@
     // =========================================================
 
     // GG_VENTAS_2026_V2: una franja breve para las referencias.
-    function drawCompactNote(doc,l,data,y,title,value) {
+    function drawCompactNote(doc,l,data,y,title,value,boldFirst="") {
         doc.setFont('helvetica','normal');
         doc.setFontSize(6.2);
         const lines=wrapPreservingBreaks(doc,value,l.contentWidth-46);
-        const height=Math.max(8.1,4.8+lines.length*2.9);
+        doc.setFont('helvetica','bold');
+        const first=boldFirst?wrapPreservingBreaks(doc,boldFirst,l.contentWidth-46):[];
+        const height=Math.max(8.1,4.8+(lines.length+first.length)*2.9);
         if(y+height>l.contentBottom){
             doc.addPage(); y=drawContinuationHeader(doc,l,data);
         }
@@ -2176,7 +2204,8 @@
         doc.text(title,l.margin+2.5,y+4);
         doc.setFont('helvetica','normal');doc.setFontSize(6.2);
         doc.setTextColor(...C.text);
-        doc.text(lines,l.margin+43,y+4);
+        if(first.length){doc.setFont('helvetica','bold');doc.text(first,l.margin+43,y+4);doc.setFont('helvetica','normal');}
+        doc.text(lines,l.margin+43,y+4+first.length*2.9);
         return y+height+2.2;
     }
 
@@ -2566,6 +2595,7 @@
 
 
         const definitions = [
+            {key:"part_number",label:"PART.",enabled:true,width:10,align:"center"},
 
             {
 
@@ -2768,7 +2798,7 @@
 
                 Math.max(
 
-                    45,
+                    12,
 
                     totalWidth
                     -
@@ -2878,7 +2908,7 @@
 
                         columns,
 
-                        item
+                        {...item,part_number:index+1}
 
                     );
 
@@ -3955,6 +3985,20 @@
     ) {
 
 
+        if(data.kind==='REMISIÓN'){
+            // GG V5.2: encabezado arriba y una sola línea por persona.
+            const top=l.height-58;
+            if(currentY>top-5){doc.addPage();drawContinuationHeader(doc,l,data);}
+            const w=(l.contentWidth-12)/2;
+            for(const [idx,label] of ['ENTREGÓ (nombre y firma)','RECIBIÓ (nombre y firma)'].entries()){
+                const x=l.margin+idx*(w+12), center=x+w/2;
+                doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...C.text);
+                doc.text(label,center,top,{align:'center'});
+                doc.setDrawColor(...C.steel);doc.setLineWidth(.35);
+                doc.line(x+4,top+20,x+w-4,top+20);
+            }
+            return;
+        }
         const name =
             data.format
                 ?.signer_name

@@ -171,6 +171,7 @@ function renderList(){
                             </span>
                         </td>
                         <td class="actions">
+                            <button class="sales-mini gg4-eye" data-o-preview="${order.id}" title="Vista previa" aria-label="Vista previa">${GGSalesV5.eye}</button>
                             <button class="sales-mini" data-o-pdf="${order.id}">PDF</button>
                             <button class="sales-mini" data-o-edit="${order.id}">Editar</button>
                             <button class="sales-mini" data-o-status="${order.id}">Estatus</button>
@@ -190,13 +191,13 @@ function renderList(){
 
 async function listClick(event){
     const button=event.target.closest(
-        "[data-o-pdf],[data-o-edit],[data-o-status],[data-o-cancel]"
+        "[data-o-preview],[data-o-pdf],[data-o-edit],[data-o-status],[data-o-cancel]"
     );
 
     if(!button)return;
 
     const id=
-        button.dataset.oPdf
+        button.dataset.oPreview || button.dataset.oPdf
         ||
         button.dataset.oEdit
         ||
@@ -209,6 +210,7 @@ async function listClick(event){
     if(!order)return;
 
     try{
+        if(button.dataset.oPreview){await GGSalesPDF.preview(()=>GGSalesPDF.purchaseOrder(id,true));return;}
         if(button.dataset.oPdf){
             await GGSalesPDF.purchaseOrder(id);
             return;
@@ -701,6 +703,7 @@ function openOrderForm(base=null,items=[]){
             </form>
         `,
         footer:`
+            <button type="button" class="sales-btn gg4-eye" data-gg5-preview>${GGSalesV5.eye} Vista previa</button>
             <button class="sales-btn" data-close>
                 Cancelar
             </button>
@@ -713,6 +716,7 @@ function openOrderForm(base=null,items=[]){
             </button>
         `,
         onOpen:root=>{
+            GGSalesV5.bindPreview(root,"salesOrderForm",()=>GGSalesV5.orderDraft(base,collectOrder()));
             root.querySelector("[data-close]").onclick=s.closeModal;
 
             root.querySelector("#salesOAddLine").onclick=()=>addOrderLine();
@@ -1213,12 +1217,8 @@ function openSupplierProductLookup(
 
 }
 
-async function saveOrder(event,id){
-    event.preventDefault();
-
-    const message=document.getElementById("salesOMsg");
-
-    const items=[
+function collectOrder(){
+    return [
         ...document.querySelectorAll("#salesOItems .sales-line")
     ].map((row,index)=>({
         id:row.dataset.itemId||null,
@@ -1230,6 +1230,14 @@ async function saveOrder(event,id){
         unit_price:Number(row.querySelector("[data-o-price]").value||0),
         currency:row.querySelector("[data-o-currency]").value
     }));
+}
+
+async function saveOrder(event,id){
+    event.preventDefault();
+
+    const message=document.getElementById("salesOMsg");
+
+    const items=collectOrder();
 
     if(
         items.some(
