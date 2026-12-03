@@ -744,13 +744,6 @@
 
             );
 
-        if (data.companyDetails) {
-            y = drawCompactNote(
-                doc, l, data, y,
-                "DATOS DE LA EMPRESA",
-                data.companyDetails
-            );
-        }
 
 
         if (data.kind === 'COTIZACIÓN' && data.salesV3?.show_requisition && data.salesV3.requisition) {
@@ -1298,76 +1291,123 @@
         }
 
 
-        doc.setTextColor(
-            ...C.text
-        );
+        // GG V5.4: datos fiscales en el encabezado comercial.
+        let headerRuleY = 30;
+        let overflowCompany = [];
+        const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN";
+        if (commercial) {
+            const x = logoX + logoW + 5;
+            const right = l.width - l.margin;
+            // Reservar el ancho real del tipo de documento, folio y estado.
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14);
+            const kindW = doc.getTextWidth(text(data.kind));
+            doc.setFontSize(9.5);
+            const folioW = doc.getTextWidth(text(data.folio));
+            const maxW = Math.max(20, right - Math.max(32, kindW, folioW) - 5 - x);
+            doc.setFontSize(10.5);
+            doc.setTextColor(...C.text);
+            const nameLines = wrapPreservingBreaks(doc, data.company?.name || "EMPRESA", maxW);
+            let nameY = 14;
+            for (const line of nameLines) {
+                doc.text(line, x, nameY);
+                nameY += 4.1;
+            }
+            let subtitleY = nameY + 0.9;
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(6.3);
+            doc.setTextColor(...C.muted);
+            for (const line of wrapPreservingBreaks(doc, "GRUPO GUTIERREZ · DOCUMENTO COMERCIAL", maxW)) {
+                doc.text(line, x, subtitleY);
+                subtitleY += 2.8;
+            }
+            const details = text(data.companyDetails).trim();
+            if (details) {
+                doc.setFontSize(6.3);
+                doc.setTextColor(...C.text);
+                const lines = wrapPreservingBreaks(doc, details, maxW);
+                let detailY = subtitleY + 1.1;
+                // Normalmente cabe en el hueco actual. Si es extenso, crecer
+                // hasta 75 mm; contenido excepcional continúa en una sección paginada.
+                for (let i = 0; i < lines.length; i++) {
+                    if (detailY > 72) { overflowCompany = lines.slice(i); break; }
+                    doc.text(lines[i], x, detailY);
+                    headerRuleY = Math.max(headerRuleY, detailY + 2.8);
+                    detailY += 2.8;
+                }
+            }
+            headerRuleY = Math.max(headerRuleY, subtitleY + 0.3);
+        } else {
+            doc.setTextColor(
+                ...C.text
+            );
 
 
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
+            doc.setFont(
+                "helvetica",
+                "bold"
+            );
 
 
-        doc.setFontSize(
-            10.5
-        );
+            doc.setFontSize(
+                10.5
+            );
 
 
-        doc.text(
+            doc.text(
 
-            text(
+                text(
 
-                data.company
-                    ?.name
+                    data.company
+                        ?.name
 
-                ||
+                    ||
 
-                "EMPRESA"
+                    "EMPRESA"
 
-            ),
+                ),
 
-            logoX
-            +
-            logoW
-            +
-            5,
+                logoX
+                +
+                logoW
+                +
+                5,
 
-            14
+                14
 
-        );
-
-
-        doc.setFont(
-            "helvetica",
-            "normal"
-        );
+            );
 
 
-        doc.setFontSize(
-            6.3
-        );
+            doc.setFont(
+                "helvetica",
+                "normal"
+            );
 
 
-        doc.setTextColor(
-            ...C.muted
-        );
+            doc.setFontSize(
+                6.3
+            );
 
 
-        doc.text(
+            doc.setTextColor(
+                ...C.muted
+            );
 
-            "GRUPO GUTIERREZ · DOCUMENTO COMERCIAL",
 
-            logoX
-            +
-            logoW
-            +
-            5,
+            doc.text(
 
-            19
+                "GRUPO GUTIERREZ · DOCUMENTO COMERCIAL",
 
-        );
+                logoX
+                +
+                logoW
+                +
+                5,
 
+                19
+
+            );
+        }
 
         doc.setTextColor(
             ...C.navy
@@ -1466,18 +1506,24 @@
 
             l.margin,
 
-            30,
+            headerRuleY,
 
             l.width
             -
             l.margin,
 
-            30
+            headerRuleY
 
         );
 
-
-        return 35;
+        let nextY = headerRuleY + 5;
+        if (overflowCompany.length) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(6.2);
+            nextY = drawLongTextSection(doc, l, data, nextY,
+                "DATOS DE LA EMPRESA · CONTINUACIÓN", overflowCompany.join("\n"));
+        }
+        return nextY;
 
     }
 
