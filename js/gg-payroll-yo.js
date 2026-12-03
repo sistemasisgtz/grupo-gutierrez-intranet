@@ -473,7 +473,7 @@
       detail.textContent =
         (receipt.file_name || "Recibo.pdf") +
         " · " +
-        labelDate(receipt.sent_at);
+        labelDate(receipt.sent_at) + (receipt.payroll_week != null && receipt.payroll_year != null ? " · Semana " + receipt.payroll_week + " / " + receipt.payroll_year : "");
 
       const action =
         document.createElement("span");
@@ -529,7 +529,7 @@
     try {
       const {data, error} =
         await db.rpc(
-          "gg_payroll_yo_list",
+          "gg_payroll_yo_list_v2",
           {
             p_session_token: token()
           }

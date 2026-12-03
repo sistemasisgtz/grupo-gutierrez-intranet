@@ -25,6 +25,112 @@ const state = {
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
+// GG_NOMINA_PERIODO_V2
+function isoPeriod(timestamp = Date.now()) {
+  const d = new Date(timestamp);
+  if (!Number.isFinite(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-US', {timeZone:'America/Monterrey',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
+  const n = key => Number(parts.find(p => p.type === key).value);
+  const x = new Date(Date.UTC(n('year'),n('month')-1,n('day')));
+  x.setUTCDate(x.getUTCDate()+4-(x.getUTCDay()||7));
+  const year=x.getUTCFullYear();
+  return {year,week:Math.ceil(((x-Date.UTC(year,0,1))/86400000+1)/7)};
+}
+function batchPeriod(batch) {
+  if (batch.payroll_week != null && batch.payroll_year != null) return {week:Number(batch.payroll_week),year:Number(batch.payroll_year)};
+  return isoPeriod(batch.sent_at || batch.created_at);
+}
+function readPeriod(weekId,yearId) {
+  const week=Number($(weekId).value),year=Number($(yearId).value);
+  if (!Number.isInteger(year)||year<1900||year>9999||!Number.isInteger(week)||week<1||week>53) throw Error('Selecciona la semana de nómina y un año válido.');
+  const x=new Date(Date.UTC(year,11,28));
+  x.setUTCDate(x.getUTCDate()+4-(x.getUTCDay()||7));
+  const max=Math.ceil(((x-Date.UTC(year,0,1))/86400000+1)/7);
+  if(week>max) throw Error('Ese año no tiene semana '+week+'.');
+  return {week,year};
+}
+function periodLabel(p) {return p ? 'Semana '+String(p.week).padStart(2,'0')+' / '+p.year : 'Sin periodo';}
+function historyNote(message) {$("nHistoryStatus").textContent=message;}
+let editingBatch=null, historyBusy=false, historySerial=0;
+function historyLock(value) {
+  historyBusy=value;
+  $("nHistoryRows").querySelectorAll('button[data-batch-action]').forEach(b=>b.disabled=value);
+  $("nPurgeRetry").disabled=value;
+}
+async function purgePending() {
+  const pending=await db.rpc('gg_payroll_purge_pending_v2');
+  if(pending.error) throw pending.error;
+  const paths=Array.isArray(pending.data)?pending.data:[];
+  let failed=false;
+  for(let i=0;i<paths.length;i+=100){
+    const chunk=paths.slice(i,i+100);
+    try {
+      const res=await db.storage.from('gg-payroll-private').remove(chunk);
+      if(res.error) failed=true;
+    } catch (_) {failed=true;}
+  }
+  const ack=await db.rpc('gg_payroll_purge_ack_v2',{p_paths:paths});
+  if(ack.error) throw ack.error;
+  const left=Number(ack.data)||0;
+  $("nPurgeRetry").hidden=left===0;
+  if(left>0) return ' Quedan '+left+' PDF pendientes de limpieza privada'+(failed?' (Storage no completó el borrado).':'.');
+  return ' Limpieza de PDF completada.';
+}
+async function checkPurge() {
+  const res=await db.rpc('gg_payroll_purge_pending_v2');
+  if(!res.error) $("nPurgeRetry").hidden=!(res.data||[]).length;
+}
+function editBatch(batch) {
+  if(historyBusy||state.busy) return;
+  if(batch.id===state.batchId&&!state.sent){historyNote('Termina o recarga el borrador abierto antes de editarlo.');return;}
+  editingBatch=batch;
+  const p=batchPeriod(batch);
+  $("nEditTitle").value=batch.title||'';
+  $("nEditWeek").value=p?String(p.week):'';
+  $("nEditYear").value=p?String(p.year):'';
+  $("nEditStatus").textContent='';
+  $("nEditBatch").showModal();
+}
+async function saveBatchEdit(event) {
+  event.preventDefault();
+  if(historyBusy||!editingBatch) return;
+  const title=$("nEditTitle").value.trim();
+  let p;
+  try {if(!title)throw Error('Escribe el título.');p=readPeriod('nEditWeek','nEditYear');}
+  catch(e){$("nEditStatus").textContent=e.message;return;}
+  historyLock(true);
+  $("nEditSave").disabled=$("nEditCancel").disabled=true;
+  try {
+    const res=await db.rpc('gg_payroll_edit_batch_v2',{p_batch_id:editingBatch.id,p_title:title,p_week:p.week,p_year:p.year});
+    if(res.error)throw res.error;
+    $("nEditBatch").close();
+    historyNote('✓ Envío actualizado. Los empleados verán el cambio al actualizar YO.');
+    await history();
+  } catch(e){$("nEditStatus").textContent=e.message;}
+  finally{historyLock(false);$("nEditSave").disabled=$("nEditCancel").disabled=false;}
+}
+async function deleteBatch(batch) {
+  if(historyBusy||state.busy)return;
+  if(batch.id===state.batchId&&!state.sent){historyNote('Recarga antes de eliminar el borrador abierto.');return;}
+  if(!confirm('¿Eliminar el envío completo «'+batch.title+'»?\n\nSe retirarán todos sus recibos de YO y se eliminarán sus PDF privados. No se puede deshacer. Los PDF ya descargados no se pueden recuperar.'))return;
+  historyLock(true);
+  historyNote('Eliminando envío…');
+  let removed=false;
+  try {
+    const res=await db.rpc('gg_payroll_delete_batch_v2',{p_batch_id:batch.id});
+    if(res.error)throw res.error;
+    removed=true;
+    historyNote('✓ Envío eliminado de Nómina y YO.');
+    await history();
+    const suffix=await purgePending();
+    historyNote('✓ Envío eliminado. '+res.data+' registros retirados.'+suffix);
+  }catch(e){
+    historyNote(removed?'Envío retirado; limpieza pendiente: '+e.message:'No se pudo eliminar: '+e.message);
+    if(removed)$("nPurgeRetry").hidden=false;
+  }finally{historyLock(false);}
+}
+
+
 function note(message) {
   $("nStatus").textContent = message;
 }
@@ -669,6 +775,7 @@ async function chosen(files) {
 
 function setBusy(value) {
   state.busy = value;
+  for(const id of ["nTitle","nWeek","nYear"]) $(id).disabled=value||!!state.batchId||state.sent;
 
   for (const id of [
     "nSendExact",
@@ -688,6 +795,10 @@ async function dispatch(includeReview) {
     note("Escribe el título de notificación.");
     return;
   }
+
+  let period;
+  try {period=readPeriod('nWeek','nYear');}
+  catch(error){note(error.message);return;}
 
   if (!state.rows.length) {
     note("Primero agrega los PDF.");
@@ -714,13 +825,13 @@ async function dispatch(includeReview) {
 
   const question =
     "¿Enviar " + eligible.length +
-    " PDF privados a sus empleados?\n" +
+    " PDF privados a sus empleados?\n" + periodLabel(period) + "\n" +
     (
       includeReview
         ? "Incluye asignaciones por revisar."
         : "Solo coincidencias exactas."
     ) +
-    "\nLa operación no se puede deshacer.";
+    "\nVerifica el periodo y los destinatarios antes de continuar.";
 
   if (!confirm(question)) return;
 
@@ -729,14 +840,14 @@ async function dispatch(includeReview) {
   try {
     if (!state.batchId) {
       const created = await db.rpc(
-        "gg_payroll_new_batch",
-        {p_title:title}
+        "gg_payroll_new_batch_v2",
+        {p_title:title,p_week:period.week,p_year:period.year}
       );
 
       if (created.error) throw created.error;
 
       state.batchId = created.data;
-      $("nTitle").disabled = true;
+      $("nTitle").disabled = $("nWeek").disabled = $("nYear").disabled = true;
     }
 
     for (
@@ -851,6 +962,7 @@ async function openAdminFile(storagePath) {
 
 async function history() {
   const root = $("nHistoryRows");
+  const serial=++historySerial;
 
   const batches = await db
     .from("gg_payroll_batches")
@@ -858,6 +970,7 @@ async function history() {
     .order("created_at",{ascending:false})
     .limit(80);
 
+  if(serial!==historySerial)return;
   if (batches.error) {
     root.textContent = batches.error.message;
     return;
@@ -879,6 +992,7 @@ async function history() {
       "<div><strong>" +
       esc(batch.title) +
       "</strong><small>" +
+      esc(periodLabel(batchPeriod(batch))) + (batch.payroll_week == null ? " · calculada" : "") + " · " +
       esc(date(batch.sent_at || batch.created_at)) +
       " · " +
       esc(batch.created_by_email) +
@@ -958,6 +1072,13 @@ async function history() {
       details.dataset.loaded = "1";
     };
 
+    const actions=document.createElement('div');
+    actions.className='n-batch-actions';
+    for(const [label,kind,handler] of [['✎ Editar','edit',()=>editBatch(batch)],['Eliminar','delete',()=>deleteBatch(batch)]]){
+      const b=document.createElement('button');b.type='button';b.className='n-btn'+(kind==='delete'?' n-danger':'');b.dataset.batchAction=kind;b.textContent=label;b.disabled=historyBusy;
+      b.onclick=event=>{event.stopPropagation();void handler();};actions.append(b);
+    }
+    header.append(actions);
     root.append(header,details);
   }
 }
@@ -1048,7 +1169,17 @@ async function init() {
   $("nSendReview").onclick = () =>
     dispatch(true);
 
-  $("nRefresh").onclick = history;
+  for(const id of ['nWeek','nEditWeek']) for(let w=1;w<=53;w++) $(id).append(new Option('Semana '+String(w).padStart(2,'0'),String(w)));
+  $("nYear").value=String(isoPeriod().year);
+  $("nEditForm").onsubmit=saveBatchEdit;
+  $("nEditCancel").onclick=()=>$("nEditBatch").close();
+  $("nEditBatch").addEventListener('cancel',event=>{if(historyBusy)event.preventDefault();});
+  $("nPurgeRetry").onclick=async()=>{
+    if(historyBusy||state.busy)return;
+    historyLock(true);
+    try{historyNote((await purgePending()).trim());}catch(e){historyNote('Limpieza pendiente: '+e.message);}finally{historyLock(false);}
+  };
+  $("nRefresh").onclick = ()=>{if(!historyBusy){void history();void checkPurge();}};
 
   for (
     const button of document.querySelectorAll(
@@ -1074,6 +1205,7 @@ async function init() {
 
       if (button.dataset.tab === "history") {
         history();
+        void checkPurge();
       }
     };
   }

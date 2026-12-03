@@ -76,6 +76,12 @@
     return {year, week};
   }
 
+  function receiptPeriod(receipt) {
+    const week=Number(receipt.payroll_week),year=Number(receipt.payroll_year);
+    if(Number.isInteger(week)&&week>=1&&week<=53&&Number.isInteger(year)&&year>=1900&&year<=9999) return {week,year};
+    return isoWeek(receipt.sent_at);
+  }
+
   function formatted(timestamp) {
     const date = new Date(timestamp);
 
@@ -145,7 +151,7 @@
 
     tools.innerHTML =
       '<label class="gg-receipts-field">' +
-        '<span>SEMANA DE ENVÍO</span>' +
+        '<span>SEMANA DE NÓMINA</span>' +
         '<input id="ggPayrollArchiveWeek" ' +
           'type="number" min="1" max="53" ' +
           'step="1" inputmode="numeric" ' +
@@ -219,7 +225,7 @@
     const years = [
       ...new Set(
         list
-          .map(r => isoWeek(r.sent_at)?.year)
+          .map(r => receiptPeriod(r)?.year)
           .filter(Boolean)
       )
     ].sort((a, b) => b - a);
@@ -358,9 +364,7 @@
 
     illustration.append(sheet);
 
-    const meta = isoWeek(
-      receipt.sent_at
-    );
+    const meta = receiptPeriod(receipt);
 
     const stamp = element(
       'div',
@@ -528,7 +532,9 @@
           r.sent_at,
           r.title,
           r.file_name,
-          r.read_at
+          r.read_at,
+          r.payroll_week,
+          r.payroll_year
         ]
       )
     ) +
@@ -572,9 +578,7 @@
 
     const filtered = list.filter(
       r => {
-        const meta = isoWeek(
-          r.sent_at
-        );
+        const meta = receiptPeriod(r);
 
         if (!meta) {
           return (
@@ -624,7 +628,7 @@
           'gg-receipts-empty',
 
           list.length
-            ? 'No hay recibos enviados en ' +
+            ? 'No hay recibos de nómina de ' +
               'esa semana y año. ' +
               'Prueba otros filtros.'
             : 'Todavía no tienes recibos ' +

@@ -5,7 +5,7 @@
 <meta name="viewport"
  content="width=device-width,initial-scale=1">
 <title>Nómina · Grupo Gutiérrez</title>
-<link rel="stylesheet" href="css/gg-payroll.css">
+<link rel="stylesheet" href="css/gg-payroll.css?v=periodo-v2">
   <link rel="stylesheet" href="css/gg-payroll-archive.css?v=1">
 </head>
 <body>
@@ -57,6 +57,18 @@
         <input id="nTitle" maxlength="160"
           placeholder="Ej. Recibos de nómina · Semana 45">
       </label>
+
+      <div class="n-period-fields">
+        <label>Semana de nómina
+          <select id="nWeek" required aria-label="Semana de nómina">
+            <option value="">Selecciona semana</option>
+          </select>
+        </label>
+        <label>Año de nómina
+          <input id="nYear" type="number" min="1900" max="9999" step="1" required>
+        </label>
+      </div>
+      <p class="n-tip">Selecciona el periodo que corresponde a los recibos, aunque los envíes después.</p>
 
       <label class="n-drop" for="nFiles">
         <span>⇧</span>
@@ -136,6 +148,8 @@
         Actualizar ↻
       </button>
     </div>
+    <p id="nHistoryStatus" class="n-status" role="status"></p>
+    <button id="nPurgeRetry" type="button" class="n-btn" hidden>Reintentar limpieza de PDF</button>
     <div id="nHistoryRows"></div>
   </section>
 </main>
@@ -148,9 +162,26 @@
   <a href="sistema.html">Volver a Sistema</a>
 </div>
 
+<dialog id="nEditBatch" class="n-edit-dialog" aria-labelledby="nEditHeading">
+  <form id="nEditForm">
+    <span class="n-over">HISTORIAL / CORRECCIÓN</span>
+    <h2 id="nEditHeading">Editar envío</h2>
+    <p class="n-tip">Solo se modifica el título y el periodo. Los PDF, destinatarios y lecturas se conservan.</p>
+    <label>Título de notificación<input id="nEditTitle" maxlength="160" required></label>
+    <div class="n-period-fields">
+      <label>Semana de nómina<select id="nEditWeek" required><option value="">Selecciona semana</option></select></label>
+      <label>Año de nómina<input id="nEditYear" type="number" min="1900" max="9999" step="1" required></label>
+    </div>
+    <p id="nEditStatus" class="n-status" role="status"></p>
+    <div class="n-edit-actions">
+      <button id="nEditCancel" type="button" class="n-btn">Cancelar</button>
+      <button id="nEditSave" type="submit" class="n-btn n-primary">Guardar cambios</button>
+    </div>
+  </form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="js/gg-payroll.js?v=receptor-v3"></script>
+<script src="js/gg-payroll.js?v=periodo-v2"></script>
 </body>
 </html>
