@@ -604,3 +604,6 @@ html[data-gxf-theme=light] .atmosphere {
     flex-wrap:wrap;
   }
 }
+
+/* GG FINANZAS V2 · XML múltiple */
+.gxf-mode{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-weight:650;font-size:13px}.gxf-mode input{appearance:none;width:44px;height:24px;flex:none;background:#66798c;border-radius:99px;position:relative;cursor:pointer;margin:0}.gxf-mode input:checked{background:#388bb7}.gxf-mode input:before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:white;transition:transform .15s}.gxf-mode input:checked:before{transform:translateX(20px)}.gxf-mode input:focus-visible{outline:2px solid #68b9e7;outline-offset:3px}.gxf-bulk-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}.gxf-bulk-row{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid #8698a644;border-radius:10px;margin:6px 0}.gxf-bulk-row.selected{border-color:#589cc6}.gxf-bulk-row>div{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}.gxf-bulk-row small{font-size:11px;opacity:.85}.gxf-bulk-row .gxf-bulk-error{color:#e67b7b;opacity:1}.gxf-bulk-row button{display:inline-flex;align-items:center;justify-content:center;flex:none}.gxf-bulk-head small{opacity:.8}#gxfBulkList:not([hidden]){margin-bottom:14px}

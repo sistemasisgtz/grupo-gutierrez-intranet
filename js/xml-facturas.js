@@ -80,6 +80,65 @@
   let mayWrite=false;
   let searchTimer;
   let fetchVersion=0;
+  let bulk=false, queue=[], focused=null, bulkBusy=false;
+  const eye='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function bulkControls(){
+    const host=document.createElement('div');host.id='gxfBulkControls';
+    host.innerHTML='<label class="gxf-mode"><span>Unitario</span><input type="checkbox" id="gxfBulkSwitch" role="switch" aria-label="Carga múltiple"><span>Múltiple · hasta 10 XML</span></label><div id="gxfBulkList" hidden></div>';
+    $('gxfDrop').before(host);$('gxfBulkSwitch').onchange=e=>switchBulk(e.target.checked);
+    $('gxfImportDialog').addEventListener('cancel',e=>{if(bulkBusy)e.preventDefault()});
+  }
+  function switchBulk(next,reset=false){
+    if(bulkBusy)return;
+    if(!reset&&(queue.length||draft)&&!confirm('¿Cambiar el modo y descartar la captura actual?')){$('gxfBulkSwitch').checked=bulk;return;}
+    bulk=next;queue=[];focused=null;draft=null;rawXml='';$('gxfBulkSwitch').checked=bulk;
+    $('gxfFile').multiple=bulk;$('gxfFile').value='';$('gxfPreview').hidden=true;$('gxfPreview').replaceChildren();
+    $('gxfDrop').querySelector('strong').textContent=bulk?'Arrastra hasta 10 archivos XML':'Arrastra aquí tu XML CFDI';
+    $('gxfDrop').querySelector('small').textContent=bulk?'O haz clic para seleccionar · 2 MB por archivo · CFDI 3.3/4.0':'O haz clic para seleccionar un archivo · Máximo 2 MB · CFDI de ingreso 3.3/4.0';
+    renderQueue();setMsg('gxfImportMessage',bulk?'Añade XML para preparar el lote.':'Selecciona un XML para empezar.');
+  }
+  function defaultPayload(d,raw){const o=d.original;return {p_xml:raw,p_original:o,p_display:{series:o.series,folio:o.folio,receiverName:o.receiverName,issuerName:o.issuerName,reference:'',notes:''},p_items:d.items.map(it=>({source:it,edited:{description:it.description,quantity:it.quantity,unitPrice:it.unitPrice,amount:it.amount}}))};}
+  function capturePayload(){
+    const result=defaultPayload(draft,rawXml);
+    for(const input of $('gxfPreview').querySelectorAll('[data-head]'))result.p_display[input.dataset.head]=input.value.trim();
+    for(const input of $('gxfPreview').querySelectorAll('[data-line]')){
+      const row=result.p_items[Number(input.dataset.line)], f=input.dataset.field;
+      if(!row)throw Error('Partida fuera de rango.');
+      if(f!=='description'&&(!input.value.trim()||!Number.isFinite(Number(input.value))||Number(input.value)<0))throw Error('Corrige los importes y cantidades de las partidas.');
+      row.edited[f]=f==='description'?input.value.trim():Number(input.value);
+    }
+    return result;
+  }
+  function stash(){if(focused!==null&&draft){const q=queue.find(x=>x.id===focused);if(q){q.payload=capturePayload();q.error='';}}}
+  function hideBulkPreview(){focused=null;draft=null;rawXml='';$('gxfPreview').hidden=true;$('gxfPreview').replaceChildren();}
+  function renderQueue(){
+    const host=$('gxfBulkList');if(!host)return;
+    host.hidden=!bulk;const valid=queue.filter(q=>q.payload).length;
+    $('gxfSave').textContent=bulk?'Cargar '+valid+' factura(s)':'Guardar factura y partidas';
+    $('gxfSave').disabled=bulk?bulkBusy||valid===0||queue.some(q=>!q.payload):!draft;
+    if(!bulk)return;
+    host.innerHTML='<div class="gxf-bulk-head"><strong>'+queue.length+' / 10 archivos</strong><small>Revisa cada CFDI con el ojo. Retira los archivos inválidos antes de cargar.</small></div>'+queue.map(q=>`<div class="gxf-bulk-row ${q.id===focused?'selected':''}"><div><strong>${esc(q.name)}</strong><small>${q.payload?esc(q.draft.original.issuerName)+' · '+esc(q.draft.original.series+' '+q.draft.original.folio)+' · '+esc(money(q.draft.original.total))+' '+esc(q.draft.original.currency):''}</small>${q.error?'<small class="gxf-bulk-error">'+esc(q.error)+'</small>':''}</div><button type="button" class="gxf-btn" data-bulk-view="${q.id}" title="Ver detalle" aria-label="Ver detalle" ${!q.payload||bulkBusy?'disabled':''}>${eye}</button><button type="button" class="gxf-btn" data-bulk-remove="${q.id}" aria-label="Retirar archivo" ${bulkBusy?'disabled':''}>×</button></div>`).join('');
+    host.querySelectorAll('[data-bulk-view]').forEach(b=>b.onclick=()=>{try{stash();const q=queue.find(x=>x.id===b.dataset.bulkView);focused=q.id;draft=q.draft;rawXml=q.raw;preview();for(const n of $('gxfPreview').querySelectorAll('[data-head]'))n.value=q.payload.p_display[n.dataset.head]??'';for(const n of $('gxfPreview').querySelectorAll('[data-line]'))n.value=q.payload.p_items[Number(n.dataset.line)].edited[n.dataset.field];renderQueue();$('gxfPreview').scrollIntoView({block:'start',behavior:'smooth'});}catch(e){setMsg('gxfImportMessage',e.message,true)}});
+    host.querySelectorAll('[data-bulk-remove]').forEach(b=>b.onclick=()=>{if(focused===b.dataset.bulkRemove)hideBulkPreview();queue=queue.filter(q=>q.id!==b.dataset.bulkRemove);renderQueue()});
+  }
+  let nextBulkId=0;
+  async function onFiles(files){
+    if(bulkBusy)return;
+    if(!bulk)return onFile(files[0]);
+    const all=Array.from(files);if(!all.length)return;
+    if(queue.length+all.length>10){setMsg('gxfImportMessage','Máximo 10 XML por carga. Retira archivos o termina el lote.',true);return;}
+    bulkBusy=true;$('gxfBulkSwitch').disabled=true;renderQueue();
+    try{for(const f of all){const q={id:String(++nextBulkId),name:f.name,error:''};try{if(!/\.xml$/i.test(f.name)||f.size>2000000)throw Error('Archivo XML inválido o mayor a 2 MB.');q.raw=await f.text();q.draft=parseXML(q.raw);const uuid=q.draft.original.uuid.toLowerCase();if(queue.some(x=>x.payload&&x.draft.original.uuid.toLowerCase()===uuid))throw Error('UUID repetido en este lote.');q.payload=defaultPayload(q.draft,q.raw);}catch(e){q.error=e.message;}queue.push(q);}}
+    finally{bulkBusy=false;$('gxfBulkSwitch').disabled=false;$('gxfFile').value='';renderQueue();setMsg('gxfImportMessage','Revisa el lote antes de guardarlo.');}
+  }
+  async function saveBulk(){
+    if(!mayWrite||bulkBusy||!queue.length)return;
+    try{stash();}catch(e){setMsg('gxfImportMessage',e.message,true);return;}
+    if(queue.some(q=>!q.payload))return;
+    bulkBusy=true;$('gxfBulkSwitch').disabled=true;hideBulkPreview();renderQueue();let ok=0;
+    try{for(const q of [...queue]){setMsg('gxfImportMessage','Guardando '+q.name+'…');try{const {error}=await db.rpc('gg_xml_import',q.payload);if(error)throw error;queue=queue.filter(x=>x.id!==q.id);ok++;}catch(e){q.error=e.message||'No se pudo guardar';}renderQueue();}}
+    finally{bulkBusy=false;$('gxfBulkSwitch').disabled=false;renderQueue();page=0;section='active';setActiveTab();await load();if(queue.length){setMsg('gxfImportMessage',ok+' guardadas; '+queue.length+' pendientes. Revisa los errores. Las exitosas ya se retiraron del lote.',true);}else{$('gxfImportDialog').close();setMsg('gxfMessage',ok+' facturas y sus partidas guardadas correctamente.');}}
+  }
 
   const setMsg=(id,t,error=false)=>{
     $(id).textContent=t;
@@ -734,70 +793,8 @@
 
     if(!draft || !mayWrite) return;
 
-    const display={};
-
-    for(
-      const input of
-      $('gxfPreview').querySelectorAll('[data-head]')
-    ) {
-
-      display[input.dataset.head]=
-        input.value.trim();
-    }
-
-    const items=draft.items.map(
-      it=>({
-
-        source:it,
-
-        edited:{
-          description:it.description,
-          quantity:it.quantity,
-          unitPrice:it.unitPrice,
-          amount:it.amount
-        }
-
-      })
-    );
-
-    for(
-      const input of
-      $('gxfPreview').querySelectorAll('[data-line]')
-    ) {
-
-      const row=items[Number(input.dataset.line)];
-
-      if(!row) {
-        throw Error('Partida fuera de rango.');
-      }
-
-      const f=input.dataset.field;
-
-      const isNum=f!=='description';
-
-      if(
-        isNum &&
-        (
-          input.value.trim()==='' ||
-          !Number.isFinite(Number(input.value)) ||
-          Number(input.value)<0
-        )
-      ) {
-
-        setMsg(
-          'gxfImportMessage',
-          'Corrige los importes y cantidades de las partidas.',
-          true
-        );
-
-        return;
-      }
-
-      row.edited[f]=
-        isNum
-          ? Number(input.value)
-          : input.value.trim();
-    }
+    const payload=capturePayload();
+    const items=payload.p_items;
 
     $('gxfSave').disabled=true;
 
@@ -810,12 +807,7 @@
 
       const {error}=await db.rpc(
         'gg_xml_import',
-        {
-          p_xml:rawXml,
-          p_original:draft.original,
-          p_display:display,
-          p_items:items
-        }
+        payload
       );
 
       if(error) throw error;
@@ -1480,11 +1472,15 @@
       )
     );
 
+    bulkControls();
+
     // Abrir importación.
 
     $('gxfAdd').addEventListener(
       'click',
       ()=>{
+
+        switchBulk(false,true);
 
         $('gxfFile').value='';
 
@@ -1513,13 +1509,7 @@
       .forEach(
         b=>b.addEventListener(
           'click',
-          ()=>$(
-
-            b.dataset.gxfClose==='import'
-              ? 'gxfImportDialog'
-              : 'gxfDetailDialog'
-
-          ).close()
+          ()=>{if(b.dataset.gxfClose==='import'&&bulkBusy)return;$(b.dataset.gxfClose==='import'?'gxfImportDialog':'gxfDetailDialog').close()}
         )
       );
 
@@ -1548,7 +1538,7 @@
 
     $('gxfFile').addEventListener(
       'change',
-      e=>onFile(e.target.files?.[0])
+      e=>onFiles(e.target.files||[])
     );
 
     $('gxfDrop').addEventListener(
@@ -1574,7 +1564,7 @@
 
         $('gxfDrop').classList.remove('dragging');
 
-        onFile(e.dataTransfer.files?.[0]);
+        onFiles(e.dataTransfer.files||[]);
       }
     );
 
@@ -1582,7 +1572,7 @@
 
     $('gxfSave').addEventListener(
       'click',
-      ()=>save().catch(
+      ()=>(bulk?saveBulk():save()).catch(
         e=>setMsg(
           'gxfImportMessage',
           e.message,

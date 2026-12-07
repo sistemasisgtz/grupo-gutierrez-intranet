@@ -219,6 +219,23 @@
     }
   }
 
+  // GG FINANZAS V2 · configuración RFC en Sistemas; las RPC mantienen su autorización original.
+  function installIssuerTab(){
+    const nav=document.querySelector('.sys-tabs');if(!nav||$('sysIssuerTab'))return;
+    const previous=[...document.querySelectorAll('.sys-panel')];const old=nav.querySelector('button');
+    const tab=document.createElement('button');tab.id='sysIssuerTab';tab.type='button';tab.textContent='RFC emisores';tab.style.marginLeft='24px';tab.style.borderBottomColor='transparent';nav.append(tab);
+    const panel=document.createElement('section');panel.className='sys-panel';panel.hidden=true;
+    panel.innerHTML=`<div class="sys-heading"><div><h2>RFC emisores</h2><p>Clasifica los emisores de facturas por empresa. Se utiliza la misma configuración de Relación de facturas.</p></div><button type="button" id="sysIssuerRefresh">Actualizar ↻</button></div><div class="sys-controls"><label>RFC EMISOR<input id="sysIssuerRfc" maxlength="13" placeholder="RFC"></label><label>EMPRESA<select id="sysIssuerCode"><option>LO</option><option>ISGTZ</option><option>JD</option></select></label><button type="button" id="sysIssuerSave" disabled>Registrar RFC</button></div><p id="sysIssuerStatus" role="status"></p><h3>Registrados</h3><div id="sysIssuerRows"></div><h3>Pendientes de clasificación</h3><div id="sysIssuerMissing"></div>`;
+    previous[previous.length-1].after(panel);
+    const row=(label,detail,action)=>{const el=document.createElement('div');el.className='sys-user';const text=document.createElement('span');text.textContent=label+' · '+detail;el.append(text);if(action){const b=document.createElement('button');b.type='button';b.textContent='Seleccionar';b.onclick=action;el.append(b);}return el;};
+    let loading=false;
+    async function refreshIssuers(){if(loading)return;loading=true;$('sysIssuerSave').disabled=true;$('sysIssuerStatus').textContent='Consultando configuración…';try{const {data,error}=await db.rpc('wf_invoices',{p_scope:'GG'});if(error)throw error;const issuers=data?.issuers||[],missing=data?.unclassified_issuers||[];$('sysIssuerRows').replaceChildren(...issuers.map(x=>row(x.issuer_rfc,x.group_code,()=>{$('sysIssuerRfc').value=x.issuer_rfc;$('sysIssuerCode').value=x.group_code;})));$('sysIssuerMissing').replaceChildren(...missing.map(x=>row(x.rfc,x.invoices+' factura(s)',()=>{$('sysIssuerRfc').value=x.rfc;})));if(!issuers.length)$('sysIssuerRows').textContent='Sin RFC registrados';if(!missing.length)$('sysIssuerMissing').textContent='Sin RFC pendientes';$('sysIssuerStatus').textContent='Configuración sincronizada.';$('sysIssuerSave').disabled=false;}catch(e){$('sysIssuerStatus').textContent='No se pudo leer la configuración con los permisos vigentes: '+e.message;$('sysIssuerRows').replaceChildren();$('sysIssuerMissing').replaceChildren();}finally{loading=false;}}
+    tab.onclick=()=>{if(edited&&!confirm('Hay permisos sin guardar. ¿Abrir RFC sin descartarlos?'))return;previous.forEach(p=>p.hidden=true);panel.hidden=false;old.style.borderBottomColor='transparent';tab.style.borderBottomColor='';refreshIssuers();};
+    old.onclick=()=>{panel.hidden=true;previous.forEach(p=>p.hidden=false);tab.style.borderBottomColor='transparent';old.style.borderBottomColor='';};
+    $('sysIssuerRefresh').onclick=refreshIssuers;
+    $('sysIssuerSave').onclick=async()=>{const rfc=$('sysIssuerRfc').value.trim().toUpperCase(),code=$('sysIssuerCode').value;if(!/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/.test(rfc)){$('sysIssuerStatus').textContent='Revisa el RFC de 12 o 13 caracteres.';return;}if(!confirm('¿Clasificar '+rfc+' en '+code+'?'))return;$('sysIssuerSave').disabled=true;try{const {error}=await db.rpc('wf_set_issuer',{p_rfc:rfc,p_code:code});if(error)throw error;$('sysIssuerRfc').value='';await refreshIssuers();}catch(e){$('sysIssuerStatus').textContent='No se guardó: '+e.message;$('sysIssuerSave').disabled=false;}};
+  }
+
   async function load() {
     note("Consultando permisos...");
 
@@ -251,6 +268,7 @@
     };
 
     loaded = true;
+    installIssuerTab();
     edited = false;
     $("sysSave").disabled = false;
 
