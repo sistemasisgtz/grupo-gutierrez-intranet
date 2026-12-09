@@ -48,6 +48,7 @@
       form: "salesOrderForm",
       prefix: "o",
       area: "salesOItems",
+      group: "salesOProductGroup",
       party: "salesOSupplier",
       type: "pickup"
     }
@@ -107,7 +108,8 @@
           const obj = {
             profitBase: row.dataset.ggBasePrice ?? row.dataset.gg4SavedBase ?? null,
             itemId: row.dataset.itemId || "",
-            productId: row.dataset.productId || ""
+            productId: row.dataset.productId || "",
+            ...(config.prefix==="o"?{catalogProductId:row.dataset.catalogProductId||""}:{})
           };
 
           row.querySelectorAll(
@@ -150,7 +152,8 @@
 
     return {
       id: null,
-      product_id: row.productId || null,
+      product_id: prefix==="o"?null:(row.productId || null),
+      ...(prefix==="o"?{catalog_product_id:row.catalogProductId||null}:{}),
       quantity: Number(field("qty") || 0),
       unit_text: field("unit"),
       code: field("code"),
@@ -741,10 +744,10 @@
   // ALTA RÁPIDA DE PRODUCTOS
   // ========================================
 
-  function quickProduct(form,afterSave=()=>{}) {
+  function quickProduct(form,afterSave=()=>{},groupField="salesQProductGroup") {
 
     const groupId = val(
-      "salesQProductGroup",
+      groupField,
       form
     );
 
@@ -758,7 +761,7 @@
 
     S().openNestedModal({
 
-      title: "Nuevo producto para la cotización",
+      title: groupField==="salesOProductGroup"?"Nuevo producto para la ODC":"Nuevo producto para la cotización",
 
       wide: true,
 
@@ -1470,7 +1473,8 @@
     kind,
     rpcData,
     existingId,
-    beganAt
+    beganAt,
+    extrasAlreadySaved=false
   ) {
 
     const form = document.getElementById(
@@ -1579,7 +1583,7 @@
       if (field) payload.format_snapshot={...current,remission_text:field.value};
     }
     // En cotizaciones ya no se modifica el campo histórico Remisión detalle.
-    const {data: updated, error} = kind === 'quote'
+    const {data: updated, error} = kind === 'quote' || (kind === 'odc' && extrasAlreadySaved)
       ? {data:{id:documentId},error:null}
       : await db().from(table).update(payload).eq('id',documentId).select('id').maybeSingle();
 

@@ -1121,6 +1121,15 @@
         }
 
 
+        // Firma manuscrita: se reserva espacio al final, sin invadir instrucciones ni totales.
+        const signatureTop=l.height-54;
+        if(y>signatureTop-5){doc.addPage();drawContinuationHeader(doc,l,data);}
+        const center=l.width/2;
+        doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...C.text);
+        doc.text("AUTORIZACIÓN FINANZAS",center,signatureTop,{align:"center"});
+        doc.setDrawColor(...C.steel);doc.setLineWidth(.35);
+        doc.line(center-42,signatureTop+19,center+42,signatureTop+19);
+
         addFooters(
 
             doc,

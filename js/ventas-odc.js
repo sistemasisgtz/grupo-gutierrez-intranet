@@ -40,7 +40,6 @@ function renderPanel(){
 
             <div class="sales-actions">
                 <button class="sales-btn" id="salesSuppliersBtn">Proveedores</button>
-                <button class="sales-btn" id="salesSupplierProductsBtn">Productos proveedor</button>
                 <button class="sales-btn primary" id="salesNewOdcBtn">+ Nueva ODC</button>
             </div>
         </div>
@@ -77,7 +76,6 @@ function renderPanel(){
     `;
 
     host.querySelector("#salesSuppliersBtn").onclick=openSuppliers;
-    host.querySelector("#salesSupplierProductsBtn").onclick=openSupplierProducts;
     host.querySelector("#salesNewOdcBtn").onclick=()=>openOrderForm();
 
     [
@@ -456,172 +454,6 @@ function supplierListClick(event){
     }
 }
 
-function openSupplierProducts(){
-    s.openModal({
-        title:"Productos de proveedor",
-        xwide:true,
-        body:`
-            <form id="salesSupplierProductForm">
-
-                <input
-                    type="hidden"
-                    id="salesSupplierProductId"
-                >
-
-                <div class="sales-grid three">
-
-                    <div class="sales-field">
-                        <label>Proveedor *</label>
-                        <select id="salesSPProvider" required>
-                            ${options(s.state.suppliers,"legal_name")}
-                        </select>
-                    </div>
-
-                    ${field("Clave *","salesSPCode",true)}
-
-                    <div class="sales-field">
-                        <label>Precio *</label>
-                        <input
-                            id="salesSPPrice"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            required
-                        >
-                    </div>
-
-                    <div class="sales-field">
-                        <label>Moneda</label>
-                        <select id="salesSPCurrency">
-                            <option>M.N.</option>
-                            <option>USD</option>
-                        </select>
-                    </div>
-
-                    <div class="sales-field full">
-                        <label>Descripción *</label>
-                        <textarea
-                            id="salesSPDescription"
-                            rows="5"
-                            required
-                        ></textarea>
-                    </div>
-
-                </div>
-
-                <div id="salesSPMsg" class="sales-form-msg"></div>
-
-                <button class="sales-btn primary">
-                    Guardar producto
-                </button>
-
-            </form>
-
-            <div id="salesSPList" class="sales-list">
-
-                ${
-                    s.state.supplierProducts.map(product=>`
-                        <article class="sales-list-row">
-
-                            <div>
-                                <strong>
-                                    ${s.escapeHtml(product.code)}
-                                    ·
-                                    ${s.escapeHtml(product.description)}
-                                </strong>
-
-                                <small>
-                                    ${s.escapeHtml(s.byId("suppliers",product.supplier_id)?.legal_name||"")}
-                                    ·
-                                    ${s.money(product.unit_price,product.currency)}
-                                    ${product.currency}
-                                </small>
-                            </div>
-
-                            <div>
-                                <button class="sales-mini" data-sp-edit="${product.id}">Editar</button>
-                                <button class="sales-mini danger" data-sp-del="${product.id}">Eliminar</button>
-                            </div>
-
-                        </article>
-                    `).join("")
-                    ||
-                    `<div class="sales-empty">Sin productos.</div>`
-                }
-
-            </div>
-        `,
-        onOpen:root=>{
-            root.querySelector("#salesSupplierProductForm").onsubmit=saveSupplierProduct;
-            root.querySelector("#salesSPList").onclick=supplierProductListClick;
-        }
-    });
-}
-
-async function saveSupplierProduct(event){
-    event.preventDefault();
-
-    const message=document.getElementById("salesSPMsg");
-
-    try{
-        const id=value("salesSupplierProductId");
-
-        const payload={
-            supplier_id:value("salesSPProvider"),
-            code:value("salesSPCode"),
-            description:document.getElementById("salesSPDescription").value.trim(),
-            unit_price:Number(value("salesSPPrice")),
-            currency:value("salesSPCurrency")
-        };
-
-        const query=id
-            ?s.db.from("sales_supplier_products").update(payload).eq("id",id)
-            :s.db.from("sales_supplier_products").insert(payload);
-
-        const {error}=await query;
-
-        if(error)throw error;
-
-        await s.reload("supplierProducts");
-
-        s.toast("Producto guardado.");
-
-        openSupplierProducts();
-    }catch(error){
-        message.textContent=error.message;
-    }
-}
-
-function supplierProductListClick(event){
-    const edit=event.target.closest("[data-sp-edit]");
-    const remove=event.target.closest("[data-sp-del]");
-
-    if(edit){
-        const product=s.byId(
-            "supplierProducts",
-            edit.dataset.spEdit
-        );
-
-        set("salesSupplierProductId",product.id);
-        set("salesSPProvider",product.supplier_id);
-        set("salesSPCode",product.code);
-        set("salesSPPrice",product.unit_price);
-        set("salesSPCurrency",product.currency);
-
-        document.getElementById("salesSPDescription").value=
-            product.description;
-    }
-
-    if(remove){
-        archive(
-            "sales_supplier_products",
-            remove.dataset.spDel,
-            "supplierProducts",
-            openSupplierProducts
-        );
-    }
-}
-
 function openOrderForm(base=null,items=[]){
     s.openModal({
         title:base?`Editar ${base.folio}`:"Nueva ODC",
@@ -653,6 +485,14 @@ function openOrderForm(base=null,items=[]){
                     </div>
 
                     <div class="sales-field">
+                        <label>Grupo de productos *</label>
+                        <select id="salesOProductGroup" required>
+                            ${options(s.state.productGroups,"name",base?.catalog_product_group_id)}
+                            ${base?.catalog_product_group_id && !s.byId("productGroups",base.catalog_product_group_id)?`<option value="${s.escapeHtml(base.catalog_product_group_id)}" selected>Grupo histórico no disponible</option>`:""}
+                        </select>
+                    </div>
+
+                    <div class="sales-field">
                         <label>Fecha *</label>
                         <input
                             id="salesODate"
@@ -675,7 +515,7 @@ function openOrderForm(base=null,items=[]){
                 <div class="sales-lines-head">
                     <div>
                         <strong>Partidas</strong>
-                        <small>Lupa: buscar por nombre, clave o proveedor.</small>
+                        <small>Lupa: busca, registra o edita productos del grupo. El precio base es editable en la ODC; las partidas anteriores conservan sus datos.</small>
                     </div>
 
                     <button
@@ -740,6 +580,20 @@ function openOrderForm(base=null,items=[]){
                 addOrderLine();
             }
 
+            const group=root.querySelector("#salesOProductGroup");
+            let previousGroup=group.value;
+            group.addEventListener("change",()=>{
+                const linked=[...root.querySelectorAll("#salesOItems .sales-line")].filter(r=>r.dataset.catalogProductId && s.byId("products",r.dataset.catalogProductId)?.group_id!==group.value);
+                if(linked.length&&!confirm("Cambiar el grupo desvinculará los productos de las partidas afectadas, pero conservará su clave, descripción y precio. ¿Continuar?")){group.value=previousGroup;return;}
+                linked.forEach(r=>{r.dataset.catalogProductId="";r.dataset.productId="";});
+                previousGroup=group.value;
+            });
+            root.querySelector("#salesOItems").addEventListener("change",event=>{
+                if(event.target.matches("[data-o-code]"))lookupOrderCode(event.target.closest(".sales-line"));
+            });
+            root.querySelector("#salesOItems").addEventListener("keydown",event=>{
+                if(event.key==="Enter"&&event.target.matches("[data-o-code]")){event.preventDefault();lookupOrderCode(event.target.closest(".sales-line"));}
+            });
             GGSalesPlus.mount("odc", {
                 base,
                 addLine: addOrderLine
@@ -757,13 +611,14 @@ function addOrderLine(item={}){
             <div
                 class="sales-line odc"
                 data-item-id="${item.id||""}"
-                data-product-id="${item.product_id||""}"
+                data-product-id="${s.escapeHtml(item.product_id||"")}"
+                data-catalog-product-id="${s.escapeHtml(item.catalog_product_id||"")}"
             >
 
                 <button
                     type="button"
                     class="sales-icon-btn"
-                    data-o-find
+                    data-o-find title="Buscar producto del catálogo" aria-label="Buscar producto del catálogo"
                 >
                     ⌕
                 </button>
@@ -820,9 +675,8 @@ function addOrderLine(item={}){
         `
     );
 
-    calculateOrderLine(
-        host.lastElementChild
-    );
+    host.lastElementChild.dataset.linkedCode=item.code||"";
+    calculateOrderLine(host.lastElementChild);
 }
 
 function orderLineClick(event){
@@ -841,7 +695,7 @@ function orderLineClick(event){
     }
 
     if(event.target.closest("[data-o-find]")){
-        openSupplierProductLookup(row);
+        openCatalogProductLookup(row);
     }
 }
 
@@ -849,6 +703,10 @@ function orderLineInput(event){
     const row=event.target.closest(".sales-line");
 
     if(row){
+        if(event.target.matches("[data-o-code]")&&s.normalize(event.target.value)!==s.normalize(row.dataset.linkedCode||"")){
+            row.dataset.catalogProductId="";
+            row.dataset.productId="";
+        }
         calculateOrderLine(row);
     }
 }
@@ -862,359 +720,57 @@ function calculateOrderLine(row){
         ).toFixed(2);
 }
 
-function openSupplierProductLookup(
-    row
-) {
-
-
-    const selectedSupplier =
-        value(
-            "salesOSupplier"
-        );
-
-
+function applyCatalogProduct(row,p){
+    if(!row?.isConnected || p.group_id!==value("salesOProductGroup"))return;
+    row.dataset.productId=""; // Nunca enviar UUID del catálogo general a la FK histórica.
+    row.dataset.catalogProductId=p.id;
+    row.dataset.linkedCode=p.code||"";
+    row.querySelector("[data-o-code]").value=p.code||"";
+    row.querySelector("[data-o-desc]").value=p.description||"";
+    row.querySelector("[data-o-price]").value=p.unit_price==null?"":Number(p.unit_price).toFixed(2);
+    row.querySelector("[data-o-currency]").value=p.currency==="USD"?"USD":"M.N.";
+    calculateOrderLine(row);
+    row.querySelector("[data-o-price]").dispatchEvent(new Event("input",{bubbles:true}));
+}
+function lookupOrderCode(row){
+    const code=row.querySelector("[data-o-code]").value.trim(), group=value("salesOProductGroup");
+    if(!code||!group)return;
+    if((row.dataset.catalogProductId||row.dataset.productId)&&s.normalize(code)===s.normalize(row.dataset.linkedCode||""))return;
+    const matches=s.state.products.filter(p=>p.active!==false&&p.group_id===group&&s.normalize(p.code)===s.normalize(code));
+    if(matches.length===1)applyCatalogProduct(row,matches[0]);
+    else if(matches.length>1)s.toast("Hay claves duplicadas. Selecciona el producto con la lupa.",true);
+}
+function openCatalogProductLookup(row){
+    const group=value("salesOProductGroup");
+    if(!group||!s.byId("productGroups",group)){s.toast("Selecciona primero un grupo de productos activo.",true);return;}
+    const products=()=>s.state.products.filter(p=>p.active!==false&&p.group_id===group);
     s.openNestedModal({
-
-        title:
-            "Seleccionar producto",
-
-        wide:
-            true,
-
-
-        body: `
-
-            <div class="sales-toolbar two">
-
-
-                <input
-                    id="salesOPSearch"
-                    type="search"
-                    placeholder="Buscar clave o descripción..."
-                >
-
-
-                <select id="salesOPSupplier">
-
-                    <option value="">
-                        Todos los proveedores
-                    </option>
-
-                    ${
-                        s.state.suppliers
-                            .map(
-                                supplier => `
-
-                                    <option
-                                        value="${supplier.id}"
-                                        ${
-                                            supplier.id ===
-                                            selectedSupplier
-
-                                                ?
-
-                                                "selected"
-
-                                                :
-
-                                                ""
-                                        }
-                                    >
-
-                                        ${
-                                            s.escapeHtml(
-                                                supplier.legal_name
-                                            )
-                                        }
-
-                                    </option>
-
-                                `
-                            )
-                            .join(
-                                ""
-                            )
-                    }
-
-                </select>
-
-
-            </div>
-
-
-            <div
-                id="salesOPRows"
-                class="sales-list"
-            >
-            </div>
-
-        `,
-
-
-        onOpen:
-            layer => {
-
-
-                const render =
-                    () => {
-
-
-                        const search =
-                            s.normalize(
-
-                                layer
-                                    .querySelector(
-                                        "#salesOPSearch"
-                                    )
-                                    .value
-
-                            );
-
-
-                        const supplier =
-                            layer
-                                .querySelector(
-                                    "#salesOPSupplier"
-                                )
-                                .value;
-
-
-                        layer
-                            .querySelector(
-                                "#salesOPRows"
-                            )
-                            .innerHTML =
-
-                            s.state.supplierProducts
-                                .filter(
-
-                                    product =>
-
-                                        (
-                                            !supplier
-
-                                            ||
-
-                                            product.supplier_id ===
-                                            supplier
-                                        )
-
-                                        &&
-
-                                        (
-                                            !search
-
-                                            ||
-
-                                            s.normalize(
-
-                                                `
-                                                    ${product.code}
-                                                    ${product.description}
-                                                `
-
-                                            )
-                                            .includes(
-                                                search
-                                            )
-                                        )
-
-                                )
-                                .map(
-
-                                    product => `
-
-                                        <button
-                                            type="button"
-                                            class="sales-pick-row"
-                                            data-op-pick="${product.id}"
-                                        >
-
-                                            <strong>
-                                                ${
-                                                    s.escapeHtml(
-                                                        product.code
-                                                    )
-                                                }
-                                            </strong>
-
-
-                                            <span>
-                                                ${
-                                                    s.escapeHtml(
-                                                        product.description
-                                                    )
-                                                }
-                                            </span>
-
-
-                                            <em>
-
-                                                ${
-                                                    s.escapeHtml(
-
-                                                        s.byId(
-                                                            "suppliers",
-                                                            product.supplier_id
-                                                        )
-                                                        ?.legal_name
-                                                        ||
-                                                        ""
-
-                                                    )
-                                                }
-
-                                                ·
-
-                                                ${
-                                                    s.money(
-                                                        product.unit_price,
-                                                        product.currency
-                                                    )
-                                                }
-
-                                                ${
-                                                    product.currency
-                                                }
-
-                                            </em>
-
-                                        </button>
-
-                                    `
-                                )
-                                .join(
-                                    ""
-                                )
-
-                            ||
-
-                            `
-                                <div class="sales-empty">
-                                    Sin resultados.
-                                </div>
-                            `;
-
-                    };
-
-
-                layer
-                    .querySelector(
-                        "#salesOPSearch"
-                    )
-                    .oninput =
-                    render;
-
-
-                layer
-                    .querySelector(
-                        "#salesOPSupplier"
-                    )
-                    .onchange =
-                    render;
-
-
-                layer
-                    .querySelector(
-                        "#salesOPRows"
-                    )
-                    .onclick =
-                    event => {
-
-
-                        const button =
-                            event.target.closest(
-                                "[data-op-pick]"
-                            );
-
-
-                        if (
-                            !button
-                        ) {
-
-                            return;
-
-                        }
-
-
-                        const product =
-                            s.byId(
-
-                                "supplierProducts",
-
-                                button.dataset
-                                    .opPick
-
-                            );
-
-
-                        // Al seleccionar producto,
-                        // sincronizamos proveedor también.
-
-                        document
-                            .getElementById(
-                                "salesOSupplier"
-                            )
-                            .value =
-                            product.supplier_id;
-
-
-                        row.dataset.productId =
-                            product.id;
-
-
-                        row
-                            .querySelector(
-                                "[data-o-code]"
-                            )
-                            .value =
-                            product.code;
-
-
-                        row
-                            .querySelector(
-                                "[data-o-desc]"
-                            )
-                            .value =
-                            product.description;
-
-
-                        row
-                            .querySelector(
-                                "[data-o-price]"
-                            )
-                            .value =
-                            product.unit_price;
-
-
-                        row
-                            .querySelector(
-                                "[data-o-currency]"
-                            )
-                            .value =
-                            product.currency;
-
-
-                        calculateOrderLine(
-                            row
-                        );
-
-
-                        // Solo cerramos el selector.
-
-                        s.closeNestedModal(
-                            layer
-                        );
-
-                    };
-
-
-                render();
-
+        kicker:"CATÁLOGO DE PRODUCTOS",title:"Buscar producto · ODC",wide:true,
+        body:`<button type="button" class="sales-btn primary" data-odc-create>+ Nuevo producto</button>
+          <input class="sales-modal-search" type="search" data-odc-search placeholder="Buscar clave o descripción...">
+          <div class="sales-list" data-odc-results></div>`,
+        onOpen(layer){
+            const search=layer.querySelector("[data-odc-search]"),list=layer.querySelector("[data-odc-results]");
+            function render(){
+                const q=s.normalize(search.value);
+                list.innerHTML=products().filter(p=>!q||s.normalize(`${p.code} ${p.description}`).includes(q)).map(p=>`<div class="ggv31-picker-item">
+                    <button type="button" class="sales-pick-row" data-odc-pick="${s.escapeHtml(p.id)}"><strong>${s.escapeHtml(p.code||"—")}</strong><span>${s.escapeHtml(p.description||"")}</span><em>${p.unit_price==null?"Sin precio asignado":s.escapeHtml(s.money(p.unit_price,p.currency||"M.N."))}</em></button>
+                    <button type="button" class="ggv31-edit-product" data-odc-edit="${s.escapeHtml(p.id)}">Editar</button></div>`).join("")||'<div class="sales-empty">Sin coincidencias.</div>';
             }
-
+            search.oninput=render;
+            layer.querySelector("[data-odc-create]").onclick=()=>GGSalesPlus.quickProduct(document.getElementById("salesOrderForm"),render,"salesOProductGroup");
+            list.onclick=e=>{
+                const edit=e.target.closest("[data-odc-edit]");
+                if(edit){GGSalesQuoteV31.editProduct(edit.dataset.odcEdit,render);return;}
+                const pick=e.target.closest("[data-odc-pick]");
+                if(!pick)return;
+                const p=products().find(p=>p.id===pick.dataset.odcPick);
+                if(p&&row.isConnected&&value("salesOProductGroup")===group){applyCatalogProduct(row,p);s.closeNestedModal(layer);}
+            };
+            render();
+            search.focus();
+        }
     });
-
 }
 
 function collectOrder(){
@@ -1223,6 +779,7 @@ function collectOrder(){
     ].map((row,index)=>({
         id:row.dataset.itemId||null,
         product_id:row.dataset.productId||null,
+        catalog_product_id:row.dataset.catalogProductId||null,
         position:index+1,
         quantity:Number(row.querySelector("[data-o-qty]").value||0),
         code:row.querySelector("[data-o-code]").value.trim(),
@@ -1238,28 +795,36 @@ async function saveOrder(event,id){
     const message=document.getElementById("salesOMsg");
 
     const items=collectOrder();
-
+    if(!value("salesOProductGroup")){message.textContent="Selecciona un grupo de productos.";return;}
     if(
-        items.some(
+        !items.length || items.some(
             item=>
                 item.quantity<=0
                 ||
-                !item.description
+                !item.description || !Number.isFinite(item.unit_price) || item.unit_price<0 || !Number.isFinite(item.quantity)
         )
     ){
         message.textContent="Revisa las partidas.";
         return;
     }
 
+    const form=event.currentTarget;
+    if(form.dataset.saving==="1")return;
+    form.dataset.saving="1";
+    const save=document.querySelector('[form="salesOrderForm"]');
+    if(save)save.disabled=true;
+    let committed=false;
     try{
         const beganAt = new Date().toISOString();
-        const {data,error}=await s.db.rpc("sales_save_purchase_order",
+        const {data,error}=await s.db.rpc("sales_save_purchase_order_catalog_v6",
             {
                 p_order_id:id,
                 p_header:{
                     agent_id:value("salesOAgent"),
                     company_id:value("salesOCompany"),
                     supplier_id:value("salesOSupplier"),
+                    catalog_product_group_id:value("salesOProductGroup"),
+                    pickup_address:value("salesPlusAddress"),
                     order_date:value("salesODate"),
                     instructions:document.getElementById("salesOInstructions").value.trim()
                 },
@@ -1268,12 +833,14 @@ async function saveOrder(event,id){
         );
 
         if(error)throw error;
+        committed=true;
 
         await GGSalesPlus.saved(
             "odc",
             data,
             id,
-            beganAt
+            beganAt,
+            true // campos complementarios ya guardados atómicamente por la RPC V6
         );
 
         s.closeModal();
@@ -1282,7 +849,9 @@ async function saveOrder(event,id){
 
         s.toast("ODC guardada.");
     }catch(error){
-        message.textContent=error.message;
+        message.textContent=committed?"ODC guardada. No la vuelvas a crear. "+error.message:error.message;
+    }finally{
+        if(!committed){delete form.dataset.saving;if(save)save.disabled=false;}
     }
 }
 
