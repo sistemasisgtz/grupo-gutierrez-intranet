@@ -944,6 +944,7 @@
             );
 
 
+        // GG ODC V6.1: datos fiscales en cabecera e IVA en el PDF.
         const data = {
 
             kind:
@@ -954,6 +955,8 @@
 
             company:
                 order.company_snapshot,
+
+            companyDetails: GGSalesPlus.companyDetails(null, order.company_id, order.company_snapshot),
 
             status:
                 order.status
@@ -982,21 +985,6 @@
                 logo
 
             );
-
-        const companyDetails =
-            GGSalesPlus.companyDetails(
-                null,
-                order.company_id,
-                order.company_snapshot
-            );
-
-        if (companyDetails) {
-            y = drawCompactNote(
-                doc, l, data, y,
-                "DATOS DE LA EMPRESA",
-                companyDetails
-            );
-        }
 
         if (order.pickup_address) {
             y = drawCompactNote(
@@ -1088,9 +1076,9 @@
 
                 items,
 
-                false,
+                true,
 
-                0,
+                0.16,
 
                 y
 
@@ -1303,7 +1291,7 @@
         // GG V5.4: datos fiscales en el encabezado comercial.
         let headerRuleY = 30;
         let overflowCompany = [];
-        const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN";
+        const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN" || data.kind === "ORDEN DE COMPRA";
         if (commercial) {
             const x = logoX + logoW + 5;
             const right = l.width - l.margin;
