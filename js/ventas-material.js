@@ -246,29 +246,13 @@ async function listClick(event){
 
 async function openNew(){
     try{
-        const {
-            data,
-            error
-        }=await s.db
-            .from("warehouse_products")
-            .select(`
-                id,
-                folio,
-                code,
-                description_main,
-                description_long,
-                location,
-                unit,
-                stock,
-                minimum_stock,
-                active
-            `)
-            .eq("active",true)
-            .order("code");
-
-        if(error)throw error;
-
-        const products=data||[];
+        const products=[];
+        for(let offset=0;;offset+=500){
+            const {data,error}=await s.db.from("warehouse_products").select("id,folio,code,description_main,description_long,location,unit,stock,minimum_stock,active").eq("active",true).order("code").order("id").range(offset,offset+499);
+            if(error)throw error;
+            products.push(...(data||[]));
+            if(!data||data.length<500)break;
+        }
 
         s.openModal({
             title:"Nueva solicitud de material",

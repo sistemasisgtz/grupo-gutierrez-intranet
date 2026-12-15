@@ -544,54 +544,16 @@
 
 
     async function reloadProducts() {
-
-
-        const {
-            data,
-            error
-        } =
-            await db
-                .from(
-                    "warehouse_products"
-                )
-                .select(
-                    "*"
-                )
-                .order(
-                    "folio",
-                    {
-                        ascending:
-                            true
-                    }
-                );
-
-
-        if (
-            error
-        ) {
-
-            throw error;
-
+        const products=[];
+        for(let offset=0;;offset+=500){
+            const {data,error}=await db.from("warehouse_products").select("*").order("folio",{ascending:true}).order("id",{ascending:true}).range(offset,offset+499);
+            if(error)throw error;
+            products.push(...(data||[]));
+            if(!data||data.length<500)break;
         }
-
-
-        state.products =
-            data
-            ||
-            [];
-
-
+        state.products=products;
         refreshMetrics();
-
-
-        document.dispatchEvent(
-
-            new CustomEvent(
-                "ggwarehouse:products"
-            )
-
-        );
-
+        document.dispatchEvent(new CustomEvent("ggwarehouse:products"));
     }
 
 

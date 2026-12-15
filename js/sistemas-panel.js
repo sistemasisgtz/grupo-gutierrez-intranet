@@ -236,6 +236,24 @@
     $('sysIssuerSave').onclick=async()=>{const rfc=$('sysIssuerRfc').value.trim().toUpperCase(),code=$('sysIssuerCode').value;if(!/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/.test(rfc)){$('sysIssuerStatus').textContent='Revisa el RFC de 12 o 13 caracteres.';return;}if(!confirm('¿Clasificar '+rfc+' en '+code+'?'))return;$('sysIssuerSave').disabled=true;try{const {error}=await db.rpc('wf_set_issuer',{p_rfc:rfc,p_code:code});if(error)throw error;$('sysIssuerRfc').value='';await refreshIssuers();}catch(e){$('sysIssuerStatus').textContent='No se guardó: '+e.message;$('sysIssuerSave').disabled=false;}};
   }
 
+  // GG WH V1 · Ajuste masivo de existencias, exclusivo de Sistemas.
+  function installMassStockTab(){
+    if($('sysWhMassTab'))return;
+    const nav=document.querySelector('.sys-tabs');
+    if(!nav||!window.GGWhBulk)return;
+    const old=nav.querySelector('button'),issuer=$('sysIssuerTab');
+    const originalPanels=[...document.querySelectorAll('.sys-panel')].filter(p=>!p.querySelector('#sysIssuerRefresh'));
+    const issuerPanel=document.querySelector('#sysIssuerRefresh')?.closest('.sys-panel');
+    const tab=document.createElement('button');tab.id='sysWhMassTab';tab.type='button';tab.textContent='Existencias Masivas';tab.style.marginLeft='24px';tab.style.borderBottomColor='transparent';nav.append(tab);
+    const panel=document.createElement('section');panel.id='sysWhMassPanel';panel.className='sys-panel';panel.hidden=true;document.querySelector('.sys-wrap').append(panel);
+    panel.innerHTML='<div class="sys-heading"><div><h2>Existencias Masivas</h2><p>Ajustes de inventario autorizados y registrados por partida.</p></div></div><div id="sysWhMassHost"></div>';
+    const ctrl=window.GGWhBulk.mount($('sysWhMassHost'),{stock:true});
+    tab.onclick=()=>{if(edited&&!confirm('Hay permisos sin guardar. ¿Abrir Existencias sin descartarlos?'))return;originalPanels.forEach(p=>p.hidden=true);if(issuerPanel)issuerPanel.hidden=true;panel.hidden=false;old.style.borderBottomColor='transparent';if(issuer)issuer.style.borderBottomColor='transparent';tab.style.borderBottomColor='';};
+    const oldHandler=old.onclick,issuerHandler=issuer?.onclick;
+    old.onclick=e=>{if(ctrl.isBusy())return;panel.hidden=true;tab.style.borderBottomColor='transparent';if(oldHandler)oldHandler.call(old,e);else originalPanels.forEach(p=>p.hidden=false);};
+    if(issuer)issuer.onclick=e=>{if(ctrl.isBusy())return;const wasOpen=!panel.hidden;issuerHandler?.call(issuer,e);if(issuerPanel&&!issuerPanel.hidden){panel.hidden=true;tab.style.borderBottomColor='transparent';}else if(wasOpen){panel.hidden=false;}};
+  }
+
   async function load() {
     note("Consultando permisos...");
 
@@ -269,6 +287,7 @@
 
     loaded = true;
     installIssuerTab();
+    if(user.user.email?.toLowerCase() === "sistemas@isgtz.com") installMassStockTab();
     edited = false;
     $("sysSave").disabled = false;
 
