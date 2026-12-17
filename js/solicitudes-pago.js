@@ -618,36 +618,7 @@
     ) {
 
 
-        const {
-            data,
-            error
-        } =
-            await fin.db
-                .from(
-                    "finance_payment_requests"
-                )
-                .select(
-                    "*"
-                )
-                .eq(
-                    "group_id",
-                    groupId
-                )
-                .order(
-                    "request_date",
-                    {
-                        ascending:
-                            false
-                    }
-                )
-                .order(
-                    "created_at",
-                    {
-                        ascending:
-                            false
-                    }
-                );
-
+        const {data,error}=await window.GGPage15.fetchAll(()=>fin.db.from("finance_payment_requests").select("*").eq("group_id",groupId).order("request_date",{ascending:false}).order("created_at",{ascending:false}).order("id"));
 
         if (
             error

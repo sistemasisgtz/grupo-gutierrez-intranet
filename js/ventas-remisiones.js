@@ -11,11 +11,7 @@ document.addEventListener("ggsales:ready",async()=>{
 });
 
 async function loadRemissions(){
-    const {data,error}=await s.db
-        .from("sales_remissions")
-        .select("*")
-        .order("remission_date",{ascending:false})
-        .order("created_at",{ascending:false});
+    const {data,error}=await window.GGPage15.fetchAll(()=>s.db.from("sales_remissions").select("*").order("remission_date",{ascending:false}).order("created_at",{ascending:false}).order("id"));
 
     if(error){
         s.toast(error.message,true);

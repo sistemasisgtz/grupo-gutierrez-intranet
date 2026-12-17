@@ -1462,32 +1462,7 @@
         }
 
 
-        const {
-            data,
-            error
-        } =
-            await wh.db
-
-                .from(
-                    "warehouse_inventory_requests"
-                )
-
-                .select(
-                    "*"
-                )
-
-                .order(
-                    "created_at",
-                    {
-                        ascending:
-                            false
-                    }
-                )
-
-                .limit(
-                    10
-                );
-
+        const {data,error}=await window.GGPage15.fetchAll(()=>wh.db.from('warehouse_inventory_requests').select('*').order('created_at',{ascending:false}).order('id'));
 
         if (
             error

@@ -854,6 +854,8 @@
             );
 
 
+        const visibleFields = data.format?.line_fields || defaultFields();
+        if(visibleFields.total !== false && Boolean(visibleFields.unit_price || visibleFields.amount || visibleFields.currency)) {
         y =
             drawTotals(
 
@@ -873,6 +875,8 @@
 
             );
 
+
+        }
 
         if (
             data.format
@@ -2948,278 +2952,39 @@
             );
 
 
-        items.forEach(
-
-            (
-                item,
-                index
-            ) => {
-
-
-                const prepared =
-                    prepareRow(
-
-                        doc,
-
-                        columns,
-
-                        {...item,part_number:index+1}
-
-                    );
-
-
-                // GG_QUOTE_PDF_DELIVERY_V1
-                // Solo cotizaciones.
-
-                const deliveryDays=
-                    data.kind==="COTIZACIÓN" &&
-                    item.delivery_days!=null &&
-                    Number.isInteger(
-                        Number(item.delivery_days)
-                    ) &&
-                    Number(item.delivery_days)>=1
-
-                    ?Number(item.delivery_days)
-                    :null;
-
-                const rowHeight =
-                    Math.max(
-
-                        6.3,
-
-                        prepared.maxLines
-                        *
-                        3
-                        +
-                        2
-
-                    )+(deliveryDays!==null?4.5:0);
-
-
-                if (
-                    y
-                    +
-                    rowHeight
-                    >
-                    l.contentBottom
-                ) {
-
-                    doc.addPage();
-
-
-                    y =
-                        drawContinuationHeader(
-
-                            doc,
-
-                            l,
-
-                            data
-
-                        );
-
-
-                    y =
-                        drawTableHeader(
-
-                            doc,
-
-                            l,
-
-                            columns,
-
-                            y
-
-                        );
-
+        items.forEach((item,index)=>{
+            const prepared=prepareRow(doc,columns,{...item,part_number:index+1});
+            const deliveryDays=data.kind==='COTIZACIÓN' && item.delivery_days!=null && Number.isInteger(Number(item.delivery_days)) && Number(item.delivery_days)>=1?Number(item.delivery_days):null;
+            const extra=deliveryDays!==null?4.5:0;
+            const height=n=>Math.max(6.3,n*3+2);
+            const nextPage=()=>{doc.addPage();y=drawContinuationHeader(doc,l,data);y=drawTableHeader(doc,l,columns,y);};
+            if(y+height(prepared.maxLines)+extra>l.contentBottom)nextPage();
+            let offset=0;
+            while(offset<prepared.maxLines){
+                const available=l.contentBottom-y;
+                // Reserve space for the delivery note on every segment. It appears only at the end.
+                let capacity=Math.floor((available-2-extra)/3);
+                if(capacity<1){nextPage();capacity=Math.floor((l.contentBottom-y-2-extra)/3);}
+                if(capacity<1)throw Error('No hay espacio para la tabla de partidas en el PDF.');
+                const count=Math.min(capacity,prepared.maxLines-offset);
+                const last=offset+count===prepared.maxLines;
+                const rowHeight=height(count)+(last?extra:0);
+                if(index%2===0){doc.setFillColor(247,249,250);doc.rect(l.margin,y,l.contentWidth,rowHeight,'F');}
+                doc.setTextColor(...C.text);doc.setFont('helvetica','normal');doc.setFontSize(6.15);
+                let x=l.margin;
+                for(const cell of prepared.cells){
+                    const c=cell.column;
+                    const tx=c.align==='right'?x+c.width-2:c.align==='center'?x+c.width/2:x+2;
+                    const lines=cell.lines.slice(offset,offset+count);
+                    // Explicit vertical spacing: match the 3 mm used in the row-height calculation.
+                    lines.forEach((line,j)=>doc.text(line,tx,y+4.1+j*3,{align:c.align}));
+                    x+=c.width;
                 }
-
-
-                if (
-                    index
-                    %
-                    2 ===
-                    0
-                ) {
-
-                    doc.setFillColor(
-
-                        247,
-
-                        249,
-
-                        250
-
-                    );
-
-
-                    doc.rect(
-
-                        l.margin,
-
-                        y,
-
-                        l.contentWidth,
-
-                        rowHeight,
-
-                        "F"
-
-                    );
-
-                }
-
-
-                doc.setTextColor(
-                    ...C.text
-                );
-
-
-                doc.setFont(
-                    "helvetica",
-                    "normal"
-                );
-
-
-                doc.setFontSize(
-                    6.15
-                );
-
-
-                let x =
-                    l.margin;
-
-
-                prepared.cells.forEach(
-
-                    cell => {
-
-
-                        const column =
-                            cell.column;
-
-
-                        const textX =
-
-                            column.align ===
-                            "right"
-
-                                ?
-
-                                x
-                                +
-                                column.width
-                                -
-                                2
-
-                                :
-
-                                column.align ===
-                                "center"
-
-                                    ?
-
-                                    x
-                                    +
-                                    column.width
-                                    /
-                                    2
-
-                                    :
-
-                                    x
-                                    +
-                                    2;
-
-
-                        doc.text(
-
-                            cell.lines,
-
-                            textX,
-
-                            y
-                            +
-                            4.1,
-
-                            {
-                                align:
-                                    column.align
-                            }
-
-                        );
-
-
-                        x +=
-                            column.width;
-
-                    }
-
-                );
-
-
-                if(deliveryDays!==null){
-
-                    doc.setTextColor(...C.muted);
-
-                    doc.setFont(
-                        "helvetica",
-                        "normal"
-                    );
-
-                    doc.setFontSize(5.4);
-
-                    doc.text(
-                        "Tiempo de entrega: " +
-                        deliveryDays +
-                        (
-                            deliveryDays===1
-                                ?" día"
-                                :" días"
-                        ),
-
-                        l.margin+2,
-
-                        y+rowHeight-1.7
-                    );
-                }
-
-                doc.setDrawColor(
-                    ...C.line
-                );
-
-
-                doc.setLineWidth(
-                    .18
-                );
-
-
-                doc.line(
-
-                    l.margin,
-
-                    y
-                    +
-                    rowHeight,
-
-                    l.width
-                    -
-                    l.margin,
-
-                    y
-                    +
-                    rowHeight
-
-                );
-
-
-                y +=
-                    rowHeight;
-
+                if(last&&deliveryDays!==null){doc.setTextColor(...C.muted);doc.setFont('helvetica','normal');doc.setFontSize(5.4);doc.text('Tiempo de entrega: '+deliveryDays+(deliveryDays===1?' día':' días'),l.margin+2,y+rowHeight-1.7);}
+                doc.setDrawColor(...C.line);doc.setLineWidth(.18);doc.line(l.margin,y+rowHeight,l.width-l.margin,y+rowHeight);y+=rowHeight;
+                offset+=count;if(!last)nextPage();
             }
-
-        );
-
+        });
 
         return y
             +
@@ -3362,8 +3127,10 @@
     ) {
 
 
-        let maxLines =
-            1;
+        // Medir con la misma fuente que drawItemsTable utiliza para dibujar.
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(6.15);
+        let maxLines = 1;
 
 
         const cells =
@@ -3382,35 +3149,7 @@
                         );
 
 
-                    const lines =
-
-                        column.key ===
-                        "description"
-
-                            ?
-
-                            doc.splitTextToSize(
-
-                                raw,
-
-                                Math.max(
-
-                                    18,
-
-                                    column.width
-                                    -
-                                    4
-
-                                )
-
-                            )
-
-                            :
-
-                            [
-                                raw
-                            ];
-
+                    const lines = doc.splitTextToSize(String(raw ?? ''), Math.max(1,column.width-4));
 
                     maxLines =
                         Math.max(

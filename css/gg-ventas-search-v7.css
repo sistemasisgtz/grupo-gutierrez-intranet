@@ -1,26 +1,26 @@
 /* GG VENTAS V7 · buscador de listas en los formularios comerciales. */
-#salesModalRoot select.gg7-native {
+select.gg7-native {
   position:absolute!important;width:1px!important;min-width:0!important;max-width:1px!important;
   height:1px!important;min-height:0!important;max-height:1px!important;
   margin:0!important;padding:0!important;border:0!important;clip-path:inset(50%)!important;
   opacity:0!important;overflow:hidden!important;pointer-events:none!important;
 }
-#salesModalRoot button.gg7-trigger {
+button.gg7-trigger {
   width:100%;min-width:0;max-width:100%;height:41px;min-height:41px;
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:0 11px;border:1px solid rgba(123,162,192,.3);border-radius:10px;
   background:var(--sales-input,var(--surface));color:var(--text);font:500 12px Inter,sans-serif;
   text-align:left;cursor:pointer;box-sizing:border-box;
 }
-#salesModalRoot button.gg7-trigger[hidden]{display:none!important}
+button.gg7-trigger[hidden]{display:none!important}
 #salesModalRoot .sales-plus-address>button.gg7-trigger{grid-column:1/-1}
-#salesModalRoot .gg7-trigger-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#salesModalRoot .gg7-chevron{width:7px;height:7px;flex:0 0 7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 4px 0;opacity:.8}
-#salesModalRoot .gg7-trigger[aria-expanded=true] .gg7-chevron{transform:rotate(225deg);margin-top:5px}
-#salesModalRoot .gg7-trigger:disabled{opacity:.5;cursor:not-allowed}
-#salesModalRoot .gg7-trigger.gg7-empty{color:var(--muted)}
-#salesModalRoot .gg7-trigger:focus-visible,#salesModalRoot .gg7-trigger[aria-expanded=true]{outline:2px solid var(--blue);outline-offset:1px}
-#salesModalRoot .gg7-trigger[aria-invalid=true]{border-color:var(--red)}
+ .gg7-trigger-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .gg7-chevron{width:7px;height:7px;flex:0 0 7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 4px 0;opacity:.8}
+ .gg7-trigger[aria-expanded=true] .gg7-chevron{transform:rotate(225deg);margin-top:5px}
+ .gg7-trigger:disabled{opacity:.5;cursor:not-allowed}
+ .gg7-trigger.gg7-empty{color:var(--muted)}
+ .gg7-trigger:focus-visible, .gg7-trigger[aria-expanded=true]{outline:2px solid var(--blue);outline-offset:1px}
+ .gg7-trigger[aria-invalid=true]{border-color:var(--red)}
 .gg7-picker{position:fixed;z-index:31500;display:flex;flex-direction:column;gap:6px;padding:8px;
   border:1px solid rgba(123,162,192,.5);border-radius:12px;background:var(--surface);color:var(--text);
   box-shadow:0 15px 44px rgba(0,0,0,.35);overflow:hidden;box-sizing:border-box;font:500 12px Inter,sans-serif}

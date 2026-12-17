@@ -560,28 +560,7 @@
     async function reloadRecentMovements() {
 
 
-        const {
-            data,
-            error
-        } =
-            await db
-                .from(
-                    "warehouse_movements"
-                )
-                .select(
-                    "*"
-                )
-                .order(
-                    "created_at",
-                    {
-                        ascending:
-                            false
-                    }
-                )
-                .limit(
-                    12
-                );
-
+        const {data,error}=await window.GGPage15.fetchAll(()=>db.from('warehouse_movements').select('*').order('created_at',{ascending:false}).order('id'));
 
         if (
             error

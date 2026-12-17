@@ -1398,7 +1398,7 @@
 
     function openFormats(
         type =
-            "quote"
+            "quote", nested = null
     ) {
 
 
@@ -1425,7 +1425,7 @@
                 );
 
 
-        s.openModal({
+        (nested ? s.openNestedModal : s.openModal)({
 
             title,
 
@@ -1576,11 +1576,13 @@
                                         [
                                             "currency",
                                             "Moneda"
-                                        ]
+                                        ],
+                                        ["total", "Total (subtotal, IVA e importe en letra)"]
                                     ]
                                 )}
 
                             </div>
+                            <small>Si ocultas los tres campos monetarios (P. Unitario, Importe y Moneda), el total se oculta automáticamente.</small>
 
                         </div>
 
@@ -1733,7 +1735,7 @@
                         event =>
                             saveFormat(
                                 event,
-                                type
+                                type, nested, root
                             );
 
 
@@ -1747,7 +1749,14 @@
                                 event,
                                 type
                             );
-
+                    if(nested){
+                        const list=root.querySelector('#salesFormatList');
+                        const button=[...list.querySelectorAll('[data-edit-format]')].find(b=>b.dataset.editFormat===nested.id);
+                        if(!button){s.closeNestedModal(root);s.toast('Formato no disponible.',true);return;}
+                        button.click(); list.hidden=true;
+                        // Una edición rápida no cambia la empresa emisora asociada al formato.
+                        const company=root.querySelector('#salesFormatCompany');if(company)company.disabled=true;
+                    }
                 }
 
         });
@@ -1757,7 +1766,7 @@
 
     async function saveFormat(
         event,
-        type
+        type, nested = null, layer = null
     ) {
 
 
@@ -1923,9 +1932,16 @@
             );
 
 
-            openFormats(
-                type
-            );
+            if(nested){
+                const updated=s.byId('formats',nested.id);
+                if(updated&&nested.select?.isConnected){
+                    const option=[...nested.select.options].find(o=>o.value===updated.id);
+                    if(option)option.textContent=updated.name;
+                    // Actualizar el texto del formato elegido sin descartar partidas ni borradores.
+                    // La selección y el texto manual siguen intactos; la vista previa lee el catálogo actualizado.
+                }
+                s.closeNestedModal(layer);
+            }else openFormats(type);
 
         }
 
@@ -2017,6 +2033,13 @@
                 format.signer_title
             );
 
+
+            document.querySelectorAll('[data-check-group="client"], [data-check-group="line"]').forEach(node=>{
+                const fields=node.dataset.checkGroup==='client'?format.client_fields:format.line_fields;
+                const key=node.value;
+                if(key==='total')node.checked=fields?.total ?? (!fields || Boolean(fields.unit_price || fields.amount || fields.currency));
+                else node.checked=fields?.[key] ?? ['quantity','description','legal_name','rfc','address','email','phone'].includes(key);
+            });
 
             Object
                 .entries(
@@ -2302,7 +2325,7 @@
                             data-check-group="${group}"
                             value="${key}"
                             ${
-                                index < 5
+                                (index < 5 || key === "total")
 
                                     ?
 

@@ -13,16 +13,7 @@ document.addEventListener("ggsales:ready",async()=>{
 });
 
 async function loadEvents(){
-    const {data,error}=await s.db
-        .from("sales_events")
-        .select("*")
-        .order(
-            "created_at",
-            {
-                ascending:false
-            }
-        )
-        .limit(2000);
+    const {data,error}=await window.GGPage15.fetchAll(()=>s.db.from("sales_events").select("*").order("created_at",{ascending:false}).order("id"));
 
     if(error){
         s.toast(error.message,true);
@@ -182,7 +173,7 @@ function render(){
         `${rows.length} evento${rows.length===1?"":"s"}`;
 
     host.innerHTML=rows.length
-        ?rows.slice(0,visibleCount).map(event=>`
+        ?rows.map(event=>`
             <article class="sales-history-row">
 
                 <div class="sales-history-icon">
@@ -213,7 +204,7 @@ function render(){
 
     const paging=document.getElementById('salesHistoryPaging');
     const showing=document.getElementById('salesHistoryShowing');
-    if(paging) paging.hidden=rows.length<=visibleCount;
+    if(paging) paging.hidden=true;
     if(showing) showing.textContent=`Mostrando ${Math.min(visibleCount,rows.length)} de ${rows.length}`;
 }
 

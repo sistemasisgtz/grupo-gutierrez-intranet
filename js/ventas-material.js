@@ -12,11 +12,7 @@ document.addEventListener("ggsales:ready",async()=>{
 });
 
 async function loadRequests(){
-    const {data,error}=await s.db
-        .from("sales_material_requests")
-        .select("*")
-        .order("request_date",{ascending:false})
-        .order("created_at",{ascending:false});
+    const {data,error}=await window.GGPage15.fetchAll(()=>s.db.from("sales_material_requests").select("*").order("request_date",{ascending:false}).order("created_at",{ascending:false}).order("id"));
 
     if(error){
         s.toast(error.message,true);

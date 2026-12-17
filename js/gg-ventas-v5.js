@@ -28,7 +28,7 @@
     const agent=quote?quote.agent_snapshot:find('agents',val('salesRAgent'))?.name;
     const company=find('companies',format?.company_id) || (base?.format_id===format?.id?base?.company_snapshot:null);
     if(!format||!client||!agent||!company)throw Error('Completa los datos de cliente, agente y formato con empresa emisora.');
-    return GGSalesPDF.remissionDraft({folio:base?.folio||'R-PENDIENTE',date:val(prefix+'Date'),status:base?.status||'active',agent,client,company,companyDetails:GGSalesPlus.companyDetails(format.id,company.id,company),format:{...format,remission_text:val('salesPlusRemissionText')},items,ivaEnabled:$(prefix+'Iva').checked,ivaRate:.16,source:quote?.folio||null,deliveryAddress:val('salesPlusAddress'),deliveryRecipient:val('salesDeliveryRecipient')});
+    return GGSalesPDF.remissionDraft({folio:base?.folio||('REM'+(company.folio_prefix||'')+'-PENDIENTE'),date:val(prefix+'Date'),status:base?.status||'active',agent,client,company,companyDetails:GGSalesPlus.companyDetails(format.id,company.id,company),format:{...format,remission_text:val('salesPlusRemissionText')},items,ivaEnabled:$(prefix+'Iva').checked,ivaRate:.16,source:quote?.folio||null,deliveryAddress:val('salesPlusAddress'),deliveryRecipient:val('salesDeliveryRecipient')});
   }
   async function orderDraft(base,items){
     items=checkItems(items);
@@ -36,7 +36,7 @@
     const supplier=find('suppliers',val('salesOSupplier'));
     const agent=find('agents',val('salesOAgent'));
     if(!company||!supplier||!agent)throw Error('Completa empresa, proveedor y agente.');
-    return GGSalesPDF.purchaseOrderDraft({folio:base?.folio||'ODC-PENDIENTE',status:base?.status||'pending',company_id:company.id,company_snapshot:company,supplier_snapshot:supplier,agent_snapshot:agent.name,order_date:val('salesODate'),instructions:val('salesOInstructions'),pickup_address:val('salesPlusAddress')},items);
+    return GGSalesPDF.purchaseOrderDraft({folio:base?.folio||('ODC'+(company.folio_prefix||'')+'-PENDIENTE'),status:base?.status||'pending',company_id:company.id,company_snapshot:company,supplier_snapshot:supplier,agent_snapshot:agent.name,order_date:val('salesODate'),instructions:val('salesOInstructions'),pickup_address:val('salesPlusAddress')},items);
   }
   function mountForm(form,kind){
     if(form.dataset.gg5Mounted)return;form.dataset.gg5Mounted='1';

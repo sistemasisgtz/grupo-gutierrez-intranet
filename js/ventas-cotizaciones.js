@@ -15,24 +15,7 @@ document.addEventListener(
 );
 
 async function loadQuotes(){
-    const {
-        data,
-        error
-    }=await s.db
-        .from("sales_quotes")
-        .select("*")
-        .order(
-            "quote_date",
-            {
-                ascending:false
-            }
-        )
-        .order(
-            "created_at",
-            {
-                ascending:false
-            }
-        );
+    const {data,error}=await window.GGPage15.fetchAll(()=>s.db.from("sales_quotes").select("*").order("quote_date",{ascending:false}).order("created_at",{ascending:false}).order("id"));
 
     if(error){
         s.toast(error.message,true);

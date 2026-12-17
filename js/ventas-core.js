@@ -391,12 +391,9 @@
             );
 
 
-        const {
-            data,
-            error
-        } =
-            await query;
-
+        // sales_prices uses a compound reference; preserve its original ordering if its id is not guaranteed.
+        if(key!=='prices')query=query.order('id');
+        const {data,error}=await window.GGPage15.fetchAll(()=>query);
 
         if (
             error

@@ -141,43 +141,8 @@
 
         ] =
             await Promise.all([
-
-                wh.db
-                    .from(
-                        "warehouse_product_history"
-                    )
-                    .select(
-                        "*"
-                    )
-                    .order(
-                        "created_at",
-                        {
-                            ascending:
-                                false
-                        }
-                    )
-                    .limit(
-                        750
-                    ),
-
-                wh.db
-                    .from(
-                        "warehouse_tool_history"
-                    )
-                    .select(
-                        "*"
-                    )
-                    .order(
-                        "created_at",
-                        {
-                            ascending:
-                                false
-                        }
-                    )
-                    .limit(
-                        500
-                    )
-
+                window.GGPage15.fetchAll(()=>wh.db.from('warehouse_product_history').select('*').order('created_at',{ascending:false}).order('id')),
+                window.GGPage15.fetchAll(()=>wh.db.from('warehouse_tool_history').select('*').order('created_at',{ascending:false}).order('id'))
             ]);
 
 

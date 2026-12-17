@@ -537,32 +537,7 @@
     ) {
 
 
-        const {
-            data,
-            error
-        } =
-            await fin.db
-                .from(
-                    "finance_payment_requests"
-                )
-                .select(
-                    "*"
-                )
-                .order(
-                    "request_date",
-                    {
-                        ascending:
-                            false
-                    }
-                )
-                .order(
-                    "created_at",
-                    {
-                        ascending:
-                            false
-                    }
-                );
-
+        const {data,error}=await window.GGPage15.fetchAll(()=>fin.db.from("finance_payment_requests").select("*").order("request_date",{ascending:false}).order("created_at",{ascending:false}).order("id"));
 
         if (
             error
@@ -974,68 +949,37 @@
             <table class="finance-table">
 
                 <thead>
-
-                    <tr>
-
-                        <th>Fecha solicitud</th>
-
-                        <th>ID</th>
-
-                        <th>Empresa</th>
-
-                        <th>Tipo</th>
-
-                        <th>Área</th>
-
-                        <th>Clasificación</th>
-
-                        <th>Categoría</th>
-
-                        <th>Comportamiento</th>
-
-                        <th>Solicitante</th>
-
-                        <th>Proveedor</th>
-
-                        <th>Cliente</th>
-
-                        <th>OC / REM</th>
-
-                        <th>Proyecto</th>
-
-                        <th>Folio factura</th>
-
-                        <th>Concepto factura</th>
-
-                        <th>Factura Finanzas</th>
-
-                        <th>Importe solicitado</th>
-
-                        <th>Importe real</th>
-
-                        <th>Vencimiento</th>
-
-                        <th>Método</th>
-
-                        <th>Autorización</th>
-
-                        <th>Fecha autorización</th>
-
-                        <th>Pago</th>
-
-                        <th>Fecha pago</th>
-
-                        <th>Comentarios</th>
-
-                        <th>Semana</th>
-
-                        <th>Mes</th>
-
-                        <th>Año</th>
-
-                    </tr>
-
-                </thead>
+<tr>
+<th>Fecha solicitud</th>
+<th>ID</th>
+<th>Autorización</th>
+<th>Pago</th>
+<th>Empresa</th>
+<th>Solicitante</th>
+<th>Proveedor</th>
+<th>OC / REM</th>
+<th>Proyecto</th>
+<th>Importe solicitado</th>
+<th>Importe real</th>
+<th>Método</th>
+<th>Tipo</th>
+<th>Área</th>
+<th>Clasificación</th>
+<th>Categoría</th>
+<th>Comportamiento</th>
+<th>Cliente</th>
+<th>Folio factura</th>
+<th>Concepto factura</th>
+<th>Factura Finanzas</th>
+<th>Vencimiento</th>
+<th>Fecha autorización</th>
+<th>Fecha pago</th>
+<th>Comentarios</th>
+<th>Semana</th>
+<th>Mes</th>
+<th>Año</th>
+</tr>
+</thead>
 
 
                 <tbody>
@@ -1067,18 +1011,14 @@
         return `
 
             <tr data-finance-request="${request.id}">
-
-
-                <td>
+<td>
                     ${
                         fin.date(
                             request.request_date
                         )
                     }
                 </td>
-
-
-                <td>
+<td>
                     <strong>
                         ${
                             fin.escapeHtml(
@@ -1087,218 +1027,7 @@
                         }
                     </strong>
                 </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.company_name
-                        )
-                    }
-                </td>
-
-
-                <td>
-
-                    <span
-                        class="finance-type"
-                        data-type="${
-                            fin.escapeHtml(
-                                request.movement_type
-                            )
-                        }"
-                    >
-                        ${
-                            fin.escapeHtml(
-                                request.movement_type
-                            )
-                        }
-                    </span>
-
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.area_group
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.classification
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.category
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.behavior
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.requester_name
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.provider_name
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.client_name
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.oc_rem
-                            ||
-                            "—"
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.project
-                            ||
-                            "—"
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.invoice_folio
-                            ||
-                            "—"
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.invoice_concept
-                            ||
-                            "—"
-                        )
-                    }
-                </td>
-
-
-                <td>
-
-                    <span
-                        class="
-                            finance-status
-                            ${
-                                request.finance_invoice_received
-                                    ?
-                                    "yes"
-                                    :
-                                    "no"
-                            }
-                        "
-                    >
-                        ${
-                            request.finance_invoice_received
-                                ?
-                                "Sí"
-                                :
-                                "No"
-                        }
-                    </span>
-
-                </td>
-
-
-                <td class="finance-money">
-                    ${
-                        fin.money(
-                            request.requested_amount
-                        )
-                    }
-                </td>
-
-
-                <td class="finance-money">
-
-                    ${
-                        request.actual_amount ===
-                        null
-
-                            ?
-
-                            "—"
-
-                            :
-
-                            fin.money(
-                                request.actual_amount
-                            )
-                    }
-
-                </td>
-
-
-                <td>
-                    ${
-                        fin.date(
-                            request.due_date
-                        )
-                    }
-                </td>
-
-
-                <td>
-                    ${
-                        fin.escapeHtml(
-                            request.payment_method_requested
-                        )
-                    }
-                </td>
-
-
-                <td>
+<td>
 
                     <span
                         class="
@@ -1340,18 +1069,7 @@
                     </span>
 
                 </td>
-
-
-                <td>
-                    ${
-                        fin.dateTime(
-                            request.authorization_date
-                        )
-                    }
-                </td>
-
-
-                <td>
+<td>
 
                     <span
                         class="
@@ -1375,18 +1093,194 @@
                     </span>
 
                 </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.company_name
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.requester_name
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.provider_name
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.oc_rem
+                            ||
+                            "—"
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.project
+                            ||
+                            "—"
+                        )
+                    }
+                </td>
+<td class="finance-money">
+                    ${
+                        fin.money(
+                            request.requested_amount
+                        )
+                    }
+                </td>
+<td class="finance-money">
 
+                    ${
+                        request.actual_amount ===
+                        null
 
-                <td>
+                            ?
+
+                            "—"
+
+                            :
+
+                            fin.money(
+                                request.actual_amount
+                            )
+                    }
+
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.payment_method_requested
+                        )
+                    }
+                </td>
+<td>
+
+                    <span
+                        class="finance-type"
+                        data-type="${
+                            fin.escapeHtml(
+                                request.movement_type
+                            )
+                        }"
+                    >
+                        ${
+                            fin.escapeHtml(
+                                request.movement_type
+                            )
+                        }
+                    </span>
+
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.area_group
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.classification
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.category
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.behavior
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.client_name
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.invoice_folio
+                            ||
+                            "—"
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.escapeHtml(
+                            request.invoice_concept
+                            ||
+                            "—"
+                        )
+                    }
+                </td>
+<td>
+
+                    <span
+                        class="
+                            finance-status
+                            ${
+                                request.finance_invoice_received
+                                    ?
+                                    "yes"
+                                    :
+                                    "no"
+                            }
+                        "
+                    >
+                        ${
+                            request.finance_invoice_received
+                                ?
+                                "Sí"
+                                :
+                                "No"
+                        }
+                    </span>
+
+                </td>
+<td>
+                    ${
+                        fin.date(
+                            request.due_date
+                        )
+                    }
+                </td>
+<td>
+                    ${
+                        fin.dateTime(
+                            request.authorization_date
+                        )
+                    }
+                </td>
+<td>
                     ${
                         fin.date(
                             request.payment_date
                         )
                     }
                 </td>
-
-
-                <td>
+<td>
                     ${
                         fin.escapeHtml(
                             request.additional_comments
@@ -1395,36 +1289,28 @@
                         )
                     }
                 </td>
-
-
-                <td>
+<td>
                     ${
                         request.payment_week
                         ??
                         "—"
                     }
                 </td>
-
-
-                <td>
+<td>
                     ${
                         request.payment_month
                         ??
                         "—"
                     }
                 </td>
-
-
-                <td>
+<td>
                     ${
                         request.payment_year
                         ??
                         "—"
                     }
                 </td>
-
-
-            </tr>
+</tr>
 
         `;
 

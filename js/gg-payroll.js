@@ -964,11 +964,7 @@ async function history() {
   const root = $("nHistoryRows");
   const serial=++historySerial;
 
-  const batches = await db
-    .from("gg_payroll_batches")
-    .select("*")
-    .order("created_at",{ascending:false})
-    .limit(80);
+  const batches = await window.GGPage15.fetchAll(()=>db.from("gg_payroll_batches").select("*").order("created_at",{ascending:false}).order("id"));
 
   if(serial!==historySerial)return;
   if (batches.error) {
