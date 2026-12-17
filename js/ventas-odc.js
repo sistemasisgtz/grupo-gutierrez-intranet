@@ -3,27 +3,47 @@
 
 let s=null;
 let orders=[];
+let loadingOrders=false;
+let statusRefresh=false;
 
 document.addEventListener("ggsales:ready",async()=>{
     s=window.GGSales;
     renderPanel();
     await loadOrders();
+    const refresh=()=>{if(!document.hidden && document.querySelector('[data-sales-panel="odc"]')?.classList.contains('active')) refreshShipping().catch(e=>console.warn('[Embarques]',e.message));};
+    setInterval(refresh,20000);
+    document.addEventListener('visibilitychange',refresh);
+    document.addEventListener('click',e=>{if(e.target.closest('[data-sales-tab="odc"]'))setTimeout(refresh,0);});
 });
 
-async function loadOrders(){
-    const {data,error}=await s.db
-        .from("sales_purchase_orders")
-        .select("*")
-        .order("order_date",{ascending:false})
-        .order("created_at",{ascending:false});
-
-    if(error){
-        s.toast(error.message,true);
-        return;
+async function shippingStatus(rows){
+    const result={};
+    for(let i=0;i<rows.length;i+=500){
+        const {data,error}=await s.db.rpc('gg_ship_sales_status',{p_ids:rows.slice(i,i+500).map(o=>o.id)});
+        if(error)throw error;
+        Object.assign(result,data||{});
     }
-
-    orders=data||[];
-    renderList();
+    return rows.map(o=>({...o,legacy_status:o.legacy_status||o.status,status:result[o.id]||'unknown'}));
+}
+async function refreshShipping(){
+    if(loadingOrders||statusRefresh||!orders.length)return;
+    statusRefresh=true;
+    try{const current=orders;const next=await shippingStatus(current);if(orders===current&&!loadingOrders){orders=next;renderList();}}
+    finally{statusRefresh=false;}
+}
+async function loadOrders(){
+    if(loadingOrders)return;
+    loadingOrders=true;
+    try{
+        const rows=[];
+        for(let off=0;;off+=500){
+            const {data,error}=await s.db.from('sales_purchase_orders').select('*').order('order_date',{ascending:false}).order('created_at',{ascending:false}).order('id').range(off,off+499);
+            if(error)throw error;
+            rows.push(...(data||[]));if((data||[]).length<500)break;
+        }
+        orders=await shippingStatus(rows);renderList();
+    }catch(error){s.toast('No se pudieron actualizar las ODC: '+error.message,true);}
+    finally{loadingOrders=false;}
 }
 
 function renderPanel(){
@@ -50,7 +70,9 @@ function renderPanel(){
             <select id="salesOdcStatus">
                 <option value="">Todos los estatus</option>
                 <option value="pending">Pendiente</option>
-                <option value="supplied">Surtida</option>
+                <option value="partial_warehouse">Parcial / En Almacén</option>
+                <option value="in_warehouse">En Almacén</option>
+                <option value="completed">Completada</option>
                 <option value="cancelled">Cancelada</option>
             </select>
 
@@ -166,15 +188,14 @@ function renderList(){
                         <td>
                             <span class="sales-status ${order.status}">
                                 ${statusLabel(order.status)}
-                            </span>
+                            </span>${order.legacy_status==="supplied"&&order.status==="pending"?'<small title="Sin recepción física registrada">Marca anterior: Surtida</small>':""}
                         </td>
                         <td class="actions">
                             <button class="sales-mini gg4-eye" data-o-preview="${order.id}" title="Vista previa" aria-label="Vista previa">${GGSalesV5.eye}</button>
                             <button class="sales-mini" data-o-pdf="${order.id}">PDF</button>
-                            <button class="sales-mini" data-o-edit="${order.id}">Editar</button>
-                            <button class="sales-mini" data-o-status="${order.id}">Estatus</button>
+                            ${order.status==="pending"?`<button class="sales-mini" data-o-edit="${order.id}">Editar</button>`:""}
                             ${
-                                order.status!=="cancelled"
+                                order.status==="pending"
                                     ?`<button class="sales-mini danger" data-o-cancel="${order.id}">Cancelar</button>`
                                     :""
                             }
@@ -189,7 +210,7 @@ function renderList(){
 
 async function listClick(event){
     const button=event.target.closest(
-        "[data-o-preview],[data-o-pdf],[data-o-edit],[data-o-status],[data-o-cancel]"
+        "[data-o-preview],[data-o-pdf],[data-o-edit],[data-o-cancel]"
     );
 
     if(!button)return;
@@ -198,8 +219,6 @@ async function listClick(event){
         button.dataset.oPreview || button.dataset.oPdf
         ||
         button.dataset.oEdit
-        ||
-        button.dataset.oStatus
         ||
         button.dataset.oCancel;
 
@@ -215,17 +234,14 @@ async function listClick(event){
         }
 
         if(button.dataset.oEdit){
+            if(order.status!=="pending")throw Error("La ODC ya no se puede editar.");
             const items=await fetchItems(id);
             openOrderForm(order,items);
             return;
         }
 
-        if(button.dataset.oStatus){
-            openStatus(order);
-            return;
-        }
-
         if(button.dataset.oCancel){
+            if(order.status!=="pending")throw Error("La ODC ya no se puede cancelar.");
             if(confirm(`¿Cancelar ${order.folio}?`)){
                 await setStatus(id,"cancelled");
             }
@@ -245,59 +261,6 @@ async function fetchItems(id){
     if(error)throw error;
 
     return data||[];
-}
-
-function openStatus(order){
-    s.openModal({
-        kicker:order.folio,
-        title:"Estatus ODC",
-        body:`
-            <div class="sales-field">
-                <label>Estatus</label>
-
-                <select id="salesOrderStatus">
-
-                    <option
-                        value="pending"
-                        ${order.status==="pending"?"selected":""}
-                    >
-                        Pendiente
-                    </option>
-
-                    <option
-                        value="supplied"
-                        ${order.status==="supplied"?"selected":""}
-                    >
-                        Surtida
-                    </option>
-
-                    <option
-                        value="cancelled"
-                        ${order.status==="cancelled"?"selected":""}
-                    >
-                        Cancelada
-                    </option>
-
-                </select>
-            </div>
-        `,
-        footer:`
-            <button class="sales-btn" data-close>Cancelar</button>
-            <button class="sales-btn primary" data-save>Guardar</button>
-        `,
-        onOpen:root=>{
-            root.querySelector("[data-close]").onclick=s.closeModal;
-
-            root.querySelector("[data-save]").onclick=async()=>{
-                await setStatus(
-                    order.id,
-                    value("salesOrderStatus")
-                );
-
-                s.closeModal();
-            };
-        }
-    });
 }
 
 async function setStatus(id,status){
@@ -904,7 +867,10 @@ function options(rows,label,selected=""){
 function statusLabel(status){
     return ({
         pending:"Pendiente",
-        supplied:"Surtida",
+        partial_warehouse:"Parcial / En Almacén",
+        in_warehouse:"En Almacén",
+        completed:"Completada",
+        unknown:"Sin verificar",
         cancelled:"Cancelada"
     })[status]||status;
 }

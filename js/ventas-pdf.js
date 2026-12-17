@@ -111,6 +111,16 @@
     );
 
 
+    // Contexto mínimo para reutilizar el PDF de ODC desde Almacén, sin iniciar Ventas.
+    document.addEventListener("ggwarehouse:ready",()=>{
+        const wh=window.GGWarehouse;
+        s={db:wh.db,date:value=>wh.formatDate(/^\d{4}-\d{2}-\d{2}$/.test(value)?value+"T12:00:00":value),assetDataUrl:async path=>{
+            const {data,error}=await wh.db.storage.from("sales-assets").download(path);
+            if(error)throw error;
+            return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(data);});
+        }};
+    });
+
     // =========================================================
     // JSPDF
     // =========================================================
@@ -681,9 +691,11 @@
         }
 
 
+        const {data: shipping,error: shippingError}=await s.db.rpc('gg_ship_sales_status',{p_ids:[id]});
+        if(shippingError)throw shippingError;
         return await renderPurchaseOrderPdf(
 
-            order,
+            {...order,status:shipping?.[id]||'unknown'},
 
             items
             ||
@@ -956,7 +968,7 @@
             company:
                 order.company_snapshot,
 
-            companyDetails: GGSalesPlus.companyDetails(null, order.company_id, order.company_snapshot),
+            companyDetails: window.GGSalesPlus ? GGSalesPlus.companyDetails(null, order.company_id, order.company_snapshot) : (order.shipping_company_details || order.company_snapshot?.company_details || ""),
 
             status:
                 order.status
@@ -4917,6 +4929,10 @@
 
             supplied:
                 "Surtida",
+            partial_warehouse: "Parcial / En Almacén",
+            in_warehouse: "En Almacén",
+            completed: "Completada",
+            unknown: "Sin verificar",
 
             separated:
                 "Separado"
