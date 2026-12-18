@@ -38,7 +38,7 @@
     if(!company||!supplier||!agent)throw Error('Completa empresa, proveedor y agente.');
     return GGSalesPDF.purchaseOrderDraft({folio:base?.folio||('ODC'+(company.folio_prefix||'')+'-PENDIENTE'),status:base?.status||'pending',company_id:company.id,company_snapshot:company,supplier_snapshot:supplier,agent_snapshot:agent.name,order_date:val('salesODate'),instructions:val('salesOInstructions'),pickup_address:val('salesPlusAddress')},items);
   }
-  function mountForm(form,kind){
+  function mountForm(form,kind,addLine){
     if(form.dataset.gg5Mounted)return;form.dataset.gg5Mounted='1';
     if(kind!=='quote'){
       form.classList.add('gg5-form');
@@ -61,6 +61,64 @@
     const derived=kind==='remission_quote';
     const rowSelector=derived?'[data-rq-line]':'.sales-line';
     const rows=()=>Array.from(area.children).filter(r=>r.matches(rowSelector));
+    // GG_VENTAS_PARTIDAS_V9: controles externos a las partidas.
+    // Las filas reales conservan sus elementos, IDs y campos al cambiar de posición.
+    const canInsert=!derived&&typeof addLine==='function';
+    const gaps=new Map();
+    function insertLine(before=null){
+      if(!form.isConnected||(before&&before.parentElement!==area)||form.dataset.saving==='1')return;
+      const submit=form.closest('.sales-modal')?.querySelector('footer [form="'+form.id+'"]');
+      if(submit?.disabled)return;
+      const previous=new Set(rows());
+      addLine();
+      const added=rows().find(row=>!previous.has(row));
+      if(!added)return;
+      if(before)area.insertBefore(added,before);
+      refresh();
+      // El botón del pie está fuera del form; notificar también el nuevo orden al autosave.
+      form.dispatchEvent(new Event('input',{bubbles:true}));
+      const field=added.querySelector('[data-q-code],[data-o-code],[data-r-code]');
+      if(field){
+        field.focus({preventScroll:true});
+        added.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
+    }
+    function syncGaps(list){
+      if(!canInsert)return;
+      const wanted=new Set(list.slice(1));
+      for(const [row,gap] of gaps){
+        if(!wanted.has(row)){gap.remove();gaps.delete(row);}
+      }
+      list.slice(1).forEach((row,i)=>{
+        let gap=gaps.get(row);
+        if(!gap){
+          gap=document.createElement('button');
+          gap.type='button';
+          gap.className='gg9-insert-gap';
+          gap.setAttribute('data-gg9-insert','');
+          gap.innerHTML='<span aria-hidden="true">＋ Agregar partida aquí</span>';
+          gap.addEventListener('click',()=>insertLine(row));
+          gaps.set(row,gap);
+        }
+        const label='Insertar partida entre '+(i+1)+' y '+(i+2);
+        gap.setAttribute('aria-label',label);
+        gap.title=label;
+        if(row.previousElementSibling!==gap)area.insertBefore(gap,row);
+      });
+    }
+    if(canInsert){
+      const footer=form.closest('.sales-modal')?.querySelector(':scope > footer');
+      if(footer){
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='sales-btn gg9-add-bottom';
+        button.setAttribute('data-gg9-add-bottom','');
+        button.textContent='+ Partida';
+        button.addEventListener('click',()=>insertLine());
+        footer.classList.add('gg9-lines-footer');
+        footer.prepend(button);
+      }
+    }
     const markup='<span data-gg5-number></span><button type="button" class="sales-mini" data-gg5-move="up" aria-label="Subir partida" title="Subir partida">↑</button><button type="button" class="sales-mini" data-gg5-move="down" aria-label="Bajar partida" title="Bajar partida">↓</button>';
     function refresh(){
       const list=rows();let n=0;
@@ -73,6 +131,7 @@
         ctl.querySelector('[data-gg5-move="up"]').disabled=i===0;
         ctl.querySelector('[data-gg5-move="down"]').disabled=i===list.length-1;
       }
+      syncGaps(list);
     }
     area.addEventListener('click',e=>{
       const button=e.target.closest('[data-gg5-move]');if(!button)return;

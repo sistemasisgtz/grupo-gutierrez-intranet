@@ -1098,7 +1098,7 @@
       refresh();
     }
 
-    window.GGSalesV5?.mountForm(form,kind);
+    window.GGSalesV5?.mountForm(form,kind,options.addLine);
 
     // SOLO LOS DOCUMENTOS NUEVOS
     // TIENEN BORRADOR AUTOMÁTICO

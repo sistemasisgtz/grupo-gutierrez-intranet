@@ -63,3 +63,37 @@
 @media(max-width:1000px){#salesRItems .sales-line,#salesOItems .sales-line{grid-template-columns:repeat(3,minmax(0,1fr))}#salesRItems textarea,#salesOItems textarea{grid-column:1/-1}}
 @media(max-width:850px){.gg5-form>.sales-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:480px){.gg5-form>.sales-grid.three,.gg5-form .sales-plus-address{grid-template-columns:1fr!important}.gg5-form>.sales-grid.three>.sales-toggle{margin-top:0}#salesRItems .sales-line,#salesOItems .sales-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* GG_VENTAS_PARTIDAS_V9 · Inserción sin modificar los campos de las filas. */
+.gg9-insert-gap {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:100%; min-height:22px; height:22px; margin:-4px 0 2px; padding:0 8px;
+  border:0; border-radius:6px; background:transparent; color:var(--blue);
+  font:750 11px Inter,sans-serif; cursor:pointer;
+}
+.gg9-insert-gap::before,.gg9-insert-gap::after {
+  content:""; flex:1; border-top:1px dashed currentColor; opacity:.18;
+  transition:opacity .15s;
+}
+.gg9-insert-gap > span {
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid transparent; border-radius:999px; padding:1px 10px;
+  opacity:0; white-space:nowrap; transition:opacity .15s,background .15s;
+}
+.gg9-insert-gap:is(:hover,:focus-visible) > span {
+  opacity:1; background:var(--surface2); border-color:var(--blue);
+}
+.gg9-insert-gap:is(:hover,:focus-visible)::before,
+.gg9-insert-gap:is(:hover,:focus-visible)::after { opacity:.8; }
+.gg9-insert-gap:focus-visible { outline:2px solid var(--blue); outline-offset:-2px; }
+#salesQItems > .gg9-insert-gap { position:sticky; left:0; }
+.sales-modal > footer.gg9-lines-footer { flex-wrap:wrap; }
+.sales-modal > footer .gg9-add-bottom {
+  margin-right:auto; border-color:var(--blue); color:var(--blue);
+  font-size:11px; white-space:nowrap;
+}
+@media(hover:none),(pointer:coarse) {
+  .gg9-insert-gap { height:32px; min-height:32px; }
+  .gg9-insert-gap > span { opacity:1; border-color:var(--line); background:var(--surface2); padding:4px 10px; }
+}
