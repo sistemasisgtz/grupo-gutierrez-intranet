@@ -141,8 +141,8 @@
 
         ] =
             await Promise.all([
-                window.GGPage15.fetchAll(()=>wh.db.from('warehouse_product_history').select('*').order('created_at',{ascending:false}).order('id')),
-                window.GGPage15.fetchAll(()=>wh.db.from('warehouse_tool_history').select('*').order('created_at',{ascending:false}).order('id'))
+                window.GGPage15.fetchAll(()=>wh.db.from('warehouse_product_history').select('*').gte('created_at',new Date(Date.now()-14*864e5).toISOString()).order('created_at',{ascending:false}).order('id')),
+                window.GGPage15.fetchAll(()=>wh.db.from('warehouse_tool_history').select('*').gte('created_at',new Date(Date.now()-14*864e5).toISOString()).order('created_at',{ascending:false}).order('id'))
             ]);
 
 

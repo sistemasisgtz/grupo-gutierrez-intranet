@@ -1,0 +1,46 @@
+/* GG V10 — localized additions. Existing numeric values and listeners are retained. */
+.gg10-money-wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;width:100%;align-self:stretch}
+.gg10-money-wrap>input{min-width:0;width:100%!important;box-sizing:border-box;}
+.gg10-money-label{display:none;position:absolute;inset:0;align-content:center;pointer-events:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums;box-sizing:border-box;}
+.gg10-money-show>.gg10-money-label{display:grid;}
+.sales-modal .gg10-money-show>input{color:transparent!important;-webkit-text-fill-color:transparent!important;}
+.gg10-money-show>input::-webkit-inner-spin-button,.gg10-money-show>input::-webkit-outer-spin-button{visibility:hidden;}
+.gg10-catalog[hidden],[data-gg10-filtered]{display:none!important;}
+.gg10-catalog{border:1px solid var(--line,#a5b4c888);border-radius:12px;padding:10px 12px;margin:0 0 14px;background:var(--surface2,#7c9fbe10);}
+.gg10-catalog-toolbar{display:flex;gap:10px;align-items:center;padding:0 0 6px;}
+.gg10-catalog-toolbar input{min-width:0;flex:1;font-size:13px!important;padding:9px 11px;border-radius:8px;}
+.gg10-catalog-toolbar small{white-space:nowrap;font-size:11px;opacity:.8;}
+.gg10-catalog .sales-list{max-height:210px;overflow:auto;margin-top:4px;padding-right:4px;}
+.gg10-catalog .sales-list-row{min-height:42px;}
+.gg10-mat-actions{display:flex;gap:5px;flex-wrap:wrap;}
+.gg10-mat-list-row{cursor:pointer;}
+.gg10-mat-list-row:hover{background:#8eb6db13;}
+.gg10-mat-picked{margin:12px 0;padding:10px;border:1px solid var(--line,#95abc980);border-radius:10px;}
+.gg10-mat-picker-scroll{max-height:34vh;overflow:auto;}
+.gg10-mat-picked .sales-table-wrap{max-height:30vh;overflow:auto;}
+.gg10-mat-picker-scroll td,.gg10-mat-picked td{font-size:12px;}
+.gg10-mat-picker-scroll button,.gg10-mat-picked button{white-space:nowrap;}
+.gg10-mat-picked input{width:95px;}
+.gg10-mat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.gg10-mat-note{font-size:12px;opacity:.9;line-height:1.5;}
+.gg10-receipt-dialog{width:min(1040px,95vw);max-height:92vh;height:92vh;border:1px solid #a6b7c9;border-radius:14px;padding:0;background:#f7fbff;color:#1d354b;overflow:hidden;}
+.gg10-receipt-dialog::backdrop{background:#122437ad;}
+.gg10-receipt-dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;gap:12px;background:#eaf1f8;border-bottom:1px solid #c3d4e5;flex-wrap:wrap;}
+.gg10-receipt-dialog header button{cursor:pointer;padding:7px 10px;border:1px solid #a3bcd7;border-radius:7px;background:white;color:#325678;font:inherit;}
+.gg10-receipt-dialog iframe{width:100%;height:calc(100% - 58px);border:0;}
+.gg10-movement-button{border:1px solid currentColor;color:inherit;background:transparent;border-radius:8px;padding:6px 10px;cursor:pointer;align-self:center;white-space:nowrap;}
+.gg10-movement-button:hover{background:#7fa9d020;}
+@media(max-width:640px){.gg10-catalog-toolbar{flex-wrap:wrap}.gg10-catalog-toolbar input{width:100%;flex:1 1 100%;}.gg10-mat-picked input{width:74px;}.gg10-receipt-dialog iframe{height:calc(100% - 90px);}}
+.gg10-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.gg10-click-row{cursor:pointer}.gg10-click-row:hover,.gg10-click-row:focus-visible{background:#7fa9d020;outline-offset:-2px;}
+.gg10-request-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:14px}
+.gg10-material-search{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;max-height:200px;overflow:auto;margin:8px 0 14px;}
+.gg10-material-search button{text-align:left;white-space:normal;padding:8px;line-height:1.35}
+.gg10-material-search small{display:block;opacity:.85;}
+#gg10MatSelected input{min-width:85px;width:95px;}
+.gg10-catalog .sales-plus-address-list{max-height:210px;overflow:auto;}
+#salesQuoteForm #salesQItems .sales-line{min-width:925px;grid-template-columns:30px 60px 63px 85px minmax(175px,1fr) 30px 126px 126px 70px 30px;}
+@media(min-width:1001px){
+ #salesRItems .sales-line{grid-template-columns:32px minmax(52px,.6fr) minmax(55px,.6fr) minmax(65px,.8fr) minmax(140px,2fr) minmax(116px,.8fr) minmax(116px,.8fr) minmax(60px,.65fr) 32px;}
+ #salesOItems .sales-line{grid-template-columns:32px minmax(55px,.65fr) minmax(70px,.8fr) minmax(150px,2fr) minmax(116px,.8fr) minmax(116px,.8fr) minmax(60px,.65fr) 32px;}
+}

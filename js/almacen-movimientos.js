@@ -113,223 +113,30 @@
 
 
     function renderRecentMovements() {
-
-
-        if (
-            !wh
-        ) {
-
-            return;
-
-        }
-
-
-        const host =
-            document.getElementById(
-                "warehouseRecentMovements"
-            );
-
-
-        const count =
-            document.getElementById(
-                "warehouseRecentMovementCount"
-            );
-
-
-        if (
-            !host
-        ) {
-
-            return;
-
-        }
-
-
-        const items =
-            wh.state.recentMovements
-            ||
-            [];
-
-
-        if (
-            count
-        ) {
-
-            count.textContent =
-
-                `${items.length} ${
-                    items.length ===
-                    1
-                        ?
-                        "registro"
-                        :
-                        "registros"
-                }`;
-
-        }
-
-
-        if (
-            !items.length
-        ) {
-
-            host.innerHTML = `
-
-                <div class="warehouse-empty">
-                    Todavía no hay movimientos de almacén.
-                </div>
-
-            `;
-
-            return;
-
-        }
-
-
-        host.innerHTML =
-            items
-                .map(
-                    item => {
-
-
-                        const product =
-                            wh.state.products
-                                .find(
-                                    p =>
-                                        p.id ===
-                                        item.product_id
-                                );
-
-
-                        const isIn =
-                            item.movement_type ===
-                            "ingreso";
-
-
-                        return `
-
-                            <article class="warehouse-feed-item">
-
-                                <span
-                                    class="
-                                        warehouse-feed-badge
-                                        ${
-                                            isIn
-                                                ?
-                                                "in"
-                                                :
-                                                "out"
-                                        }
-                                    "
-                                >
-                                    ${
-                                        isIn
-                                            ?
-                                            "INGRESO"
-                                            :
-                                            "EGRESO"
-                                    }
-                                </span>
-
-
-                                <div class="warehouse-feed-copy">
-
-                                    <strong>
-                                        ${
-                                            wh.escapeHtml(
-
-                                                product
-
-                                                    ?
-
-                                                    `${product.folio} · ${product.description_main}`
-
-                                                    :
-
-                                                    "Producto"
-
-                                            )
-                                        }
-                                    </strong>
-
-                                    <small>
-
-                                        ${
-                                            isIn
-                                                ?
-                                                "+"
-                                                :
-                                                "−"
-                                        }
-
-                                        ${
-                                            wh.formatQty(
-                                                item.quantity
-                                            )
-                                        }
-
-                                        ${
-                                            wh.escapeHtml(
-                                                product?.unit
-                                                ||
-                                                ""
-                                            )
-                                        }
-
-                                        · Stock
-
-                                        ${
-                                            wh.formatQty(
-                                                item.stock_before
-                                            )
-                                        }
-
-                                        →
-
-                                        ${
-                                            wh.formatQty(
-                                                item.stock_after
-                                            )
-                                        }
-
-                                    </small>
-
-                                </div>
-
-
-                                <div class="warehouse-feed-meta">
-
-                                    ${
-                                        wh.escapeHtml(
-                                            item.requested_by_email
-                                            ||
-                                            "Usuario"
-                                        )
-                                    }
-
-                                    <br>
-
-                                    ${
-                                        wh.formatDateTime(
-                                            item.created_at
-                                        )
-                                    }
-
-                                </div>
-
-
-                            </article>
-
-                        `;
-
-                    }
-                )
-                .join(
-                    ""
-                );
-
+        if(!wh)return;
+        const host=document.getElementById('warehouseRecentMovements'),count=document.getElementById('warehouseRecentMovementCount');
+        if(!host)return;
+        const groups=GGMovementPDF.groups(wh.state.recentMovements),esc=wh.escapeHtml;
+        if(count)count.textContent=groups.length+' movimientos';
+        host.innerHTML=groups.length?groups.map((g,i)=>{
+            const r=g.first,p=GGMovementPDF.product(r,wh.state.products),isIn=r.movement_type==='ingreso';
+            return `<article class="warehouse-feed-item"><span class="warehouse-feed-badge ${isIn?'in':'out'}">${isIn?'ENTRADA':'SALIDA'}</span>
+              <div class="warehouse-feed-copy"><strong>${esc(p.code)} · ${esc(p.description)}${g.rows.length>1?' + '+(g.rows.length-1)+' partida(s)':''}</strong>
+              <small>${g.rows.length} partida(s) · ${g.rows.length===1?(isIn?'+':'−')+wh.formatQty(r.quantity)+' '+esc(p.unit)+' · Stock '+wh.formatQty(r.stock_before)+' → '+wh.formatQty(r.stock_after):'Movimiento por lote'}</small></div>
+              <div class="warehouse-feed-meta">${esc(r.requested_by_email||'Usuario')}<br>${wh.formatDateTime(r.created_at)}</div>
+              <button type="button" class="gg10-movement-button" data-receipt="${i}" title="Vista previa del PDF" aria-label="Vista previa del PDF">👁 PDF</button></article>`;
+        }).join(''):'<div class="warehouse-empty">Todavía no hay movimientos de almacén.</div>';
+        host.onclick=e=>{const b=e.target.closest('[data-receipt]');if(!b)return;const g=groups[Number(b.dataset.receipt)];if(g)GGMovementPDF.preview(g,wh.state.products).catch(e=>wh.toast(e.message,true));};
     }
 
+    async function receiptAfterSave(batch) {
+        const {data,error}=await GGPage15.fetchAll(()=>wh.db.from('warehouse_movements').select('*').eq('gg_batch_id',batch).order('created_at').order('id'));
+        if(error)throw error;
+        const g=GGMovementPDF.groups(data)[0];if(!g)throw Error('No se encontró el comprobante; consulta Movimientos.');
+        wh.openModal({title:'Movimiento registrado correctamente',kicker:'ALMACÉN · COMPROBANTE',body:`<p>Se registraron <strong>${g.rows.length} partidas</strong>. El comprobante se genera con los datos del movimiento, sin guardar el archivo PDF.</p>`,
+           footer:'<button type="button" class="module-button" data-preview-receipt>👁 Vista previa</button><button type="button" class="module-button module-button-primary" data-download-receipt>Generar PDF</button>',
+           onOpen(root){root.querySelector('[data-preview-receipt]').onclick=()=>GGMovementPDF.preview(g,wh.state.products).catch(e=>wh.toast(e.message,true));root.querySelector('[data-download-receipt]').onclick=()=>GGMovementPDF.download(g,wh.state.products).catch(e=>wh.toast(e.message,true));}});
+    }
 
     function openMovementModal(type) {
         const ingreso=type==='ingreso', esc=wh.escapeHtml, lines=new Map();
@@ -346,7 +153,7 @@
            body.oninput=e=>{const l=lines.get(e.target.dataset.qty);if(l&&!busy&&!uncertain)l.qty=e.target.value;};body.onclick=e=>{const b=e.target.closest('[data-remove]');if(b&&!busy&&!uncertain){lines.delete(b.dataset.remove);render();}};
            root.querySelector('.warehouse-modal').addEventListener('click',e=>{if((busy||uncertain)&&e.target.closest('[data-wh-close-modal]')){e.preventDefault();e.stopImmediatePropagation();}},true);
            form.onsubmit=async e=>{e.preventDefault();if(busy||!lines.size)return;let payload;if(uncertain)payload=lastPayload;else{const get=n=>form.elements[n]?.value.trim()||null;const items=[...lines.values()].map(l=>({product_id:l.p.id,quantity:Number(l.qty)}));if(items.some(i=>!Number.isFinite(i.quantity)||i.quantity<=0)){msg.textContent='Todas las cantidades deben ser mayores a cero.';return;}if(!ingreso&&items.some(i=>i.quantity>Number(lines.get(i.product_id).p.stock))){msg.textContent='Una partida supera la existencia disponible.';return;}if(ingreso&&(!get('supplier')||!get('invoice'))||!ingreso&&!get('reason')){msg.textContent='Completa los campos obligatorios.';return;}payload={p_type:type,p_items:items,p_supplier:get('supplier'),p_invoice:get('invoice'),p_customer:get('customer'),p_remision:get('remision'),p_reason:get('reason')};if(JSON.stringify(payload)!==JSON.stringify(lastPayload))batch=crypto.randomUUID();lastPayload=payload;if(!confirm(`Registrar ${items.length} partidas de ${type}?`))return;}
-            lock(true);msg.textContent='Aplicando movimiento completo…';try{const {data,error}=await wh.db.rpc('gg_wh_movements_v1',{p_batch_id:batch,...payload});if(error)throw error;uncertain=false;wh.closeModal();wh.toast(`${data.count} partidas registradas; stock actualizado.`);try{await Promise.all([wh.reloadProducts(),wh.reloadRecentMovements()]);document.dispatchEvent(new CustomEvent('ggwarehouse:history-refresh'));}catch(err){wh.toast('Movimiento guardado; actualiza el módulo: '+err.message,true);}}
+            lock(true);msg.textContent='Aplicando movimiento completo…';try{const {data,error}=await wh.db.rpc('gg_wh_movements_v1',{p_batch_id:batch,...payload});if(error)throw error;uncertain=false;wh.closeModal();wh.toast(`${data.count} partidas registradas; stock actualizado.`);try{await Promise.all([wh.reloadProducts(),wh.reloadRecentMovements()]);document.dispatchEvent(new CustomEvent('ggwarehouse:history-refresh'));await receiptAfterSave(data.batch_id||batch);}catch(err){wh.toast('Movimiento guardado; actualiza el módulo: '+err.message,true);}}
             catch(err){uncertain=!err.code||err.code==='FETCH_ERROR'||['PGRST000','PGRST001','PGRST002','PGRST003'].includes(err.code);msg.textContent=(uncertain?'Respuesta no confirmada. Reintenta el mismo lote: ':'No se aplicó ninguna partida: ')+err.message;}finally{lock(false);}};
            render();
           }});

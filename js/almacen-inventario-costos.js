@@ -69,8 +69,6 @@
 
         renderCosts();
 
-        loadInventoryRequests();
-
 
         document.addEventListener(
 
@@ -106,8 +104,6 @@
                 renderInventory();
 
                 renderCosts();
-
-                loadInventoryRequests();
 
             }
 
@@ -193,31 +189,11 @@
 
         document
             .getElementById(
-                "warehouseInventoryBody"
-            )
-            ?.addEventListener(
-                "input",
-                handleInventoryInput
-            );
-
-
-        document
-            .getElementById(
                 "warehouseCostsBody"
             )
             ?.addEventListener(
                 "input",
                 handleCostInput
-            );
-
-
-        document
-            .getElementById(
-                "warehouseRequestInventoryApproval"
-            )
-            ?.addEventListener(
-                "click",
-                openInventoryRequestModal
             );
 
 
@@ -469,318 +445,12 @@
 
 
     function renderInventory() {
-
-
-        if (
-            !wh
-        ) {
-
-            return;
-
-        }
-
-
-        const body =
-            document.getElementById(
-                "warehouseInventoryBody"
-            );
-
-
-        if (
-            !body
-        ) {
-
-            return;
-
-        }
-
-
-        const products =
-            getInventoryProducts();
-
-
-        if (
-            !products.length
-        ) {
-
-            body.innerHTML = `
-
-                <tr>
-
-                    <td colspan="9">
-
-                        <div class="warehouse-empty">
-                            No hay productos para mostrar.
-                        </div>
-
-                    </td>
-
-                </tr>
-
-            `;
-
-
-            updateInventoryButton();
-
-            return;
-
-        }
-
-
-        body.innerHTML =
-            products
-                .map(
-                    product => {
-
-
-                        const current =
-                            Number(
-                                product.stock
-                                ||
-                                0
-                            );
-
-
-                        const draft =
-
-                            inventoryDraft.has(
-                                product.id
-                            )
-
-                                ?
-
-                                inventoryDraft.get(
-                                    product.id
-                                )
-
-                                :
-
-                                current;
-
-
-                        const delta =
-                            Number(
-                                draft
-                            )
-                            -
-                            current;
-
-
-                        const deltaClass =
-
-                            delta >
-                            0
-
-                                ?
-
-                                "positive"
-
-                                :
-
-                                delta <
-                                0
-
-                                    ?
-
-                                    "negative"
-
-                                    :
-
-                                    "neutral";
-
-
-                        const direction =
-
-                            delta >
-                            0
-
-                                ?
-
-                                "Entrada"
-
-                                :
-
-                                delta <
-                                0
-
-                                    ?
-
-                                    "Salida"
-
-                                    :
-
-                                    "Sin cambio";
-
-
-                        return `
-
-                            <tr
-                                data-inventory-product="${product.id}"
-                            >
-
-
-                                <td>
-
-                                    <strong>
-                                        ${
-                                            wh.escapeHtml(
-                                                product.folio
-                                            )
-                                        }
-                                    </strong>
-
-                                </td>
-
-
-                                <td>
-                                    ${
-                                        wh.escapeHtml(
-                                            product.code
-                                        )
-                                    }
-                                </td>
-
-
-                                <td>
-
-                                    <strong>
-                                        ${
-                                            wh.escapeHtml(
-                                                product.description_main
-                                            )
-                                        }
-                                    </strong>
-
-                                    <small>
-                                        ${
-                                            wh.escapeHtml(
-                                                product.category?.name
-                                                ||
-                                                "Sin categoría"
-                                            )
-                                        }
-                                    </small>
-
-                                </td>
-
-
-                                <td>
-                                    ${
-                                        wh.escapeHtml(
-                                            product.brand?.name
-                                            ||
-                                            "—"
-                                        )
-                                    }
-                                </td>
-
-
-                                <td>
-                                    ${
-                                        wh.escapeHtml(
-                                            product.location
-                                            ||
-                                            "—"
-                                        )
-                                    }
-                                </td>
-
-
-                                <td>
-
-                                    <strong>
-
-                                        ${
-                                            wh.formatQty(
-                                                current
-                                            )
-                                        }
-
-                                        ${
-                                            wh.escapeHtml(
-                                                product.unit
-                                                ||
-                                                "PZA"
-                                            )
-                                        }
-
-                                    </strong>
-
-                                </td>
-
-
-                                <td>
-
-                                    <input
-                                        class="warehouse-inline-input"
-                                        data-inventory-new
-                                        type="number"
-                                        min="0"
-                                        step="0.001"
-                                        value="${draft}"
-                                    >
-
-                                </td>
-
-
-                                <td data-inventory-direction>
-
-                                    <span
-                                        class="
-                                            warehouse-delta
-                                            ${deltaClass}
-                                        "
-                                    >
-                                        ${direction}
-                                    </span>
-
-                                </td>
-
-
-                                <td data-inventory-delta>
-
-                                    <span
-                                        class="
-                                            warehouse-delta
-                                            ${deltaClass}
-                                        "
-                                    >
-
-                                        ${
-                                            delta >
-                                            0
-                                                ?
-                                                "+"
-                                                :
-                                                ""
-                                        }
-
-                                        ${
-                                            wh.formatQty(
-                                                delta
-                                            )
-                                        }
-
-                                    </span>
-
-                                </td>
-
-
-                            </tr>
-
-                        `;
-
-                    }
-                )
-                .join(
-                    ""
-                );
-
-
-        updateInventoryButton();
-
+        if(!wh)return;
+        const body=document.getElementById("warehouseInventoryBody");
+        if(!body)return;
+        const products=getInventoryProducts();
+        body.innerHTML=products.length?products.map(p=>`<tr><td><strong>${wh.escapeHtml(p.folio)}</strong></td><td>${wh.escapeHtml(p.code)}</td><td><strong>${wh.escapeHtml(p.description_main)}</strong><small>${wh.escapeHtml(p.category?.name||"Sin categoría")}</small></td><td>${wh.escapeHtml(p.brand?.name||"—")}</td><td>${wh.escapeHtml(p.location||"—")}</td><td><strong>${wh.formatQty(p.stock)} ${wh.escapeHtml(p.unit||"PZA")}</strong></td></tr>`).join(''):'<tr><td colspan="6"><div class="warehouse-empty">No hay productos para mostrar.</div></td></tr>';
     }
-
 
     function handleInventoryInput(
         event

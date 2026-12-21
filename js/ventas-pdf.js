@@ -1196,11 +1196,11 @@
 
 
         const logoW =
-            45;
+            54;
 
 
         const logoH =
-            21;
+            27;
 
 
         doc.setFillColor(
@@ -1292,7 +1292,7 @@
 
                 logoY
                 +
-                10.8,
+                14.5,
 
                 {
                     align:
@@ -1305,7 +1305,7 @@
 
 
         // GG V5.4: datos fiscales en el encabezado comercial.
-        let headerRuleY = 30;
+        let headerRuleY = logoY + logoH + 2;
         let overflowCompany = [];
         const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN" || data.kind === "ORDEN DE COMPRA";
         if (commercial) {
@@ -1318,35 +1318,37 @@
             doc.setFontSize(9.5);
             const folioW = doc.getTextWidth(text(data.folio));
             const maxW = Math.max(20, right - Math.max(32, kindW, folioW) - 5 - x);
-            doc.setFontSize(10.5);
+            doc.setFontSize(12.3);
             doc.setTextColor(...C.text);
             const nameLines = wrapPreservingBreaks(doc, data.company?.name || "EMPRESA", maxW);
-            let nameY = 14;
-            for (const line of nameLines) {
-                doc.text(line, x, nameY);
-                nameY += 4.1;
+            let nameY = 13.8;
+            for (let i=0;i<nameLines.length;i++) {
+                if(nameY>55){overflowCompany.push(...nameLines.slice(i));break;}
+                doc.text(nameLines[i], x, nameY);
+                nameY += 4.9;
             }
             let subtitleY = nameY + 0.9;
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(6.3);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7);
             doc.setTextColor(...C.muted);
             for (const line of wrapPreservingBreaks(doc, "GRUPO GUTIERREZ · DOCUMENTO COMERCIAL", maxW)) {
                 doc.text(line, x, subtitleY);
-                subtitleY += 2.8;
+                subtitleY += 3.15;
             }
             const details = text(data.companyDetails).trim();
             if (details) {
-                doc.setFontSize(6.3);
+                doc.setFont("helvetica","bold");
+                doc.setFontSize(7.3);
                 doc.setTextColor(...C.text);
                 const lines = wrapPreservingBreaks(doc, details, maxW);
                 let detailY = subtitleY + 1.1;
                 // Normalmente cabe en el hueco actual. Si es extenso, crecer
                 // hasta 75 mm; contenido excepcional continúa en una sección paginada.
                 for (let i = 0; i < lines.length; i++) {
-                    if (detailY > 72) { overflowCompany = lines.slice(i); break; }
+                    if (detailY > 72) { overflowCompany.push(...lines.slice(i)); break; }
                     doc.text(lines[i], x, detailY);
-                    headerRuleY = Math.max(headerRuleY, detailY + 2.8);
-                    detailY += 2.8;
+                    headerRuleY = Math.max(headerRuleY, detailY + 3.3);
+                    detailY += 3.3;
                 }
             }
             headerRuleY = Math.max(headerRuleY, subtitleY + 0.3);
@@ -1531,8 +1533,8 @@
 
         let nextY = headerRuleY + 5;
         if (overflowCompany.length) {
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(6.2);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.3);
             nextY = drawLongTextSection(doc, l, data, nextY,
                 "DATOS DE LA EMPRESA · CONTINUACIÓN", overflowCompany.join("\n"));
         }
@@ -2125,6 +2127,13 @@
             );
 
 
+        if(height>l.contentBottom-24){
+            doc.setFont("helvetica","bold");doc.setFontSize(7.05);
+            y=drawLongTextSection(doc,l,data,y,leftTitle,leftEntries.map(([k,v])=>k+": "+text(v)).join("\n"));
+            doc.setFont("helvetica","bold");doc.setFontSize(7.05);
+            return drawLongTextSection(doc,l,data,y,rightTitle,rightEntries.map(([k,v])=>k+": "+text(v)).join("\n"));
+        }
+
         if (
             y
             +
@@ -2202,41 +2211,33 @@
 
 
     // GG_VENTAS_2026_V2: datos compactos, conserva todos los campos.
-    function measureCard(doc, entries, width) {
-        doc.setFont('helvetica','normal');
-        doc.setFontSize(6.1);
-        let height = 9;
-        for (const [,value] of entries) {
-            const lines = doc.splitTextToSize(text(value),Math.max(18,width-31));
-            height += Math.max(3.25, lines.length*2.75+0.35);
-        }
-        return Math.max(15,height+2.4);
+    function cardRows(doc,entries,width) {
+        const labelWidth=Math.min(32,Math.max(20,width*.38)), valueWidth=width-labelWidth-7;
+        return entries.map(([label,value])=>{
+            doc.setFont("helvetica","bold");doc.setFontSize(6.35);
+            const labels=wrapPreservingBreaks(doc,String(label)+":",labelWidth-2);
+            doc.setFontSize(7.05);
+            const lines=wrapPreservingBreaks(doc,text(value),Math.max(12,valueWidth));
+            return {labels,lines,labelWidth,height:Math.max(4,Math.max(labels.length,lines.length)*3.35+.5)};
+        });
     }
-
+    function measureCard(doc, entries, width) {
+        return 12+cardRows(doc,entries,width).reduce((total,r)=>total+r.height,0);
+    }
     function drawInfoCard(doc,x,y,width,height,title,entries) {
-        doc.setFillColor(...C.pale);
-        doc.setDrawColor(...C.line);
+        const rows=cardRows(doc,entries,width);
+        doc.setFillColor(...C.pale);doc.setDrawColor(...C.line);
         doc.roundedRect(x,y,width,height,1.4,1.4,'FD');
-        doc.setFillColor(...C.paleBlue);
-        doc.rect(x+.15,y+.15,width-.3,5,'F');
-        doc.setFont('helvetica','bold');
-        doc.setTextColor(...C.navy);
-        doc.setFontSize(6);
-        doc.text(title,x+2.5,y+3.7);
-        let rowY=y+8.1;
-        for(const [label,value] of entries){
-            doc.setFont('helvetica','normal');
-            doc.setFontSize(6.1);
-            const lines=doc.splitTextToSize(text(value),Math.max(18,width-31));
-            doc.setFont('helvetica','bold');
-            doc.setFontSize(5.55);
-            doc.setTextColor(...C.muted);
-            doc.text(String(label)+':',x+2.5,rowY);
-            doc.setFont('helvetica','normal');
-            doc.setFontSize(6.1);
-            doc.setTextColor(...C.text);
-            doc.text(lines,x+28,rowY);
-            rowY+=Math.max(3.25,lines.length*2.75+0.35);
+        doc.setFillColor(...C.paleBlue);doc.rect(x+.15,y+.15,width-.3,5.8,'F');
+        doc.setFont('helvetica','bold');doc.setTextColor(...C.navy);doc.setFontSize(7);
+        doc.text(title,x+2.5,y+4.1);
+        let rowY=y+9;
+        for(const row of rows){
+            doc.setFont('helvetica','bold');doc.setFontSize(6.35);doc.setTextColor(...C.muted);
+            row.labels.forEach((line,i)=>doc.text(line,x+2.5,rowY+i*3.35));
+            doc.setFontSize(7.05);doc.setTextColor(...C.text);
+            row.lines.forEach((line,i)=>doc.text(line,x+row.labelWidth+3,rowY+i*3.35));
+            rowY+=row.height;
         }
     }
 

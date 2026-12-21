@@ -1,7 +1,7 @@
 /* GG V8 · paginación de listados, conserva estado y eventos originales */
 (()=>{'use strict';
 if(window.GGPage15)return;
-const SIZE=15;
+const sizes10=new Set(['salesQuoteList','salesOdcList','salesRemList','salesMatList','salesHistoryList','warehouseHistoryList','warehouseRecentMovements','warehouseInventoryRequests']);
 async function fetchAll(factory){
  const data=[];const step=500;
  try{for(let off=0;;off+=step){const r=await factory().range(off,off+step-1);if(r.error)return {data:null,error:r.error};data.push(...(r.data||[]));if((r.data||[]).length<step)return {data,error:null};}}catch(error){return {data:null,error};}
@@ -18,12 +18,13 @@ const style=document.createElement('style');style.textContent=`
 // Selectores explícitos: no se paginan partidas de documentos, tablas de captura ni calendarios.
 const specs=[
  ['#salesQuoteList','table > tbody > tr'],['#salesOdcList','table > tbody > tr'],['#salesRemList','table > tbody > tr'],['#salesMatList','table > tbody > tr'],['#salesHistoryList',':scope > .sales-history-row'],
- ['#warehouseHistoryList',':scope > .warehouse-history-item'],['#warehouseRecentMovements',':scope > .warehouse-feed-item'],['#warehouseProductsBody',':scope > tr'],['#warehouseInventoryRequests',':scope > article'],
+ ['#warehouseHistoryList',':scope > .warehouse-history-item'],['#warehouseRecentMovements',':scope > .warehouse-feed-item'],['#warehouseProductsBody',':scope > tr'],['#warehouseInventoryBody',':scope > tr'],['#warehouseInventoryRequests',':scope > article'],
  ['#rvRequestList',':scope > .rv-request'],['#rvUpcoming',':scope > .rv-v2-person'],['#employeesTableBody',':scope > tr'],['#nHistoryRows',':scope > .n-history-row','payroll'],['#financeRequestsTable','table > tbody > tr'],['#paymentGroupRequests','table > tbody > tr'],['#paymentMyRequests','table > tbody > tr'],['#ggProjTable','table > tbody > tr'],['#wfInvoiceList',':scope > .wf-invoice-card'],['.wf-history',':scope > .wf-batch'],['#wfContent .wf-panel',':scope > .wf-invoice-card, :scope > .wf-batch, :scope > .wf-approval-batch'],['#ggRelatedResults .gg-related-company',':scope > .gg-related-group'],['#ggRelatedResults .gg-related-group',':scope > .gg-related-row'],['#nHistoryRows .n-history-detail',':scope > .n-row']
 ];
 const records=new Map();let queued=false;
 function anchor(host){return host.tagName==='TBODY'?host.closest('table'):host;}
 function update(host,selector,kind){
+ const SIZE=sizes10.has(host.id)?10:15;
  const nodes=[...host.querySelectorAll(selector)].filter(n=>!(n.tagName==='TR'&&n.querySelector(':scope > td[colspan]')&&n.children.length===1));
  let rec=records.get(host);if(!rec){rec={page:0,bar:null,items:[]};records.set(host,rec);}
  const pages=Math.max(1,Math.ceil(nodes.length/SIZE));rec.page=Math.min(rec.page,pages-1);

@@ -4,7 +4,7 @@
 
 let s=null;
 let events=[];
-let visibleCount=15; // GG_VENTAS_2026_V2
+let visibleCount=10; // GG_VENTAS_2026_V2
 
 document.addEventListener("ggsales:ready",async()=>{
     s=window.GGSales;
@@ -13,7 +13,7 @@ document.addEventListener("ggsales:ready",async()=>{
 });
 
 async function loadEvents(){
-    const {data,error}=await window.GGPage15.fetchAll(()=>s.db.from("sales_events").select("*").order("created_at",{ascending:false}).order("id"));
+    const {data,error}=await window.GGPage15.fetchAll(()=>s.db.from("sales_events").select("*").gte("created_at",new Date(Date.now()-14*864e5).toISOString()).order("created_at",{ascending:false}).order("id"));
 
     if(error){
         s.toast(error.message,true);
@@ -21,7 +21,7 @@ async function loadEvents(){
     }
 
     events=data||[];
-    visibleCount=15;
+    visibleCount=10;
     render();
 }
 
@@ -36,7 +36,7 @@ function renderPanel(){
             <div>
                 <span>AUDITORÍA COMERCIAL</span>
                 <h2>Historial</h2>
-                <p>Movimientos de catálogos, cotizaciones, ODC, remisiones y solicitudes de material.</p>
+                <p>Bitácora comercial · últimos 14 días.</p>
             </div>
 
             <button
@@ -88,13 +88,13 @@ function renderPanel(){
             >
             </div>
             <div class="gg-v2-history-more" id="salesHistoryPaging" hidden>
-              <button type="button" class="sales-btn" id="salesHistoryMore">Ver 15 más ↓</button>
+              <button type="button" class="sales-btn" id="salesHistoryMore">Ver 10 más ↓</button>
               <small id="salesHistoryShowing"></small>
             </div>
         </div>
     `;
 
-    host.querySelector("#salesHistoryMore").onclick=()=>{visibleCount+=15;render();};
+    host.querySelector("#salesHistoryMore").onclick=()=>{visibleCount+=10;render();};
     host.querySelector("#salesHistoryRefresh").onclick=loadEvents;
 
     [
@@ -105,8 +105,8 @@ function renderPanel(){
         "salesHistoryTo"
     ].forEach(id=>{
         const node=host.querySelector(`#${id}`);
-        node.oninput=()=>{visibleCount=15;render();};
-        node.onchange=()=>{visibleCount=15;render();};
+        node.oninput=()=>{visibleCount=10;render();};
+        node.onchange=()=>{visibleCount=10;render();};
     });
 }
 

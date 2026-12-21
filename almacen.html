@@ -67,7 +67,8 @@
   <link rel="stylesheet" href="css/gg-toques-v1.css?v=1">
 <link rel="stylesheet" href="css/gg-wh-v1.css?v=1">
 <link rel="stylesheet" href="css/gg-embarques-v1.css?v=1">
-<script src="js/gg-page15-v8.js?v=gg8"></script>
+<script src="js/gg-page15-v8.js?v=gg10"></script>
+<link rel="stylesheet" href="css/gg-ventas-almacen-v10.css?v=10">
 </head>
 
 
@@ -837,7 +838,7 @@
                         <div>
 
                             <span class="warehouse-eyebrow">
-                                CONTEO FÍSICO
+                                EXISTENCIAS DISPONIBLES
                             </span>
 
                             <h2>
@@ -845,59 +846,19 @@
                             </h2>
 
                             <p>
-                                Captura el conteo real.
-                                El stock no se modifica hasta que
-                                la solicitud sea autorizada.
+                                Consulta existencias. Los ajustes se realizan desde Movimientos o Sistemas.
                             </p>
 
                         </div>
 
 
-                        <button
-                            type="button"
-                            id="warehouseRequestInventoryApproval"
-                            class="
-                                module-button
-                                module-button-primary
-                            "
-                            disabled
-                        >
-
-                            Pedir autorización ·
-
-                            <span id="warehouseInventoryChangesCount">
-                                0
-                            </span>
-
-                        </button>
+                        
 
 
                     </div>
 
 
-                    <div class="warehouse-security-note">
-
-                        <span>
-                            ⌁
-                        </span>
-
-                        <div>
-
-                            <strong>
-                                Control protegido
-                            </strong>
-
-                            <p>
-                                Los cambios quedan como
-                                <b>pendientes</b>.
-                                El flujo de aprobación queda preparado
-                                para enlazar al Gerente de Operaciones
-                                cuando RH tenga responsables/permisos.
-                            </p>
-
-                        </div>
-
-                    </div>
+                    
 
 
                     <div class="warehouse-toolbar">
@@ -912,7 +873,7 @@
                             <input
                                 id="warehouseInventorySearch"
                                 type="search"
-                                placeholder="Buscar para realizar conteo..."
+                                placeholder="Buscar código, folio o producto..."
                             >
 
                         </div>
@@ -933,9 +894,7 @@
                                 Todos
                             </option>
 
-                            <option value="changed">
-                                Solo con cambios
-                            </option>
+                            
 
                             <option value="low">
                                 Stock bajo
@@ -991,20 +950,14 @@
                                         </th>
 
                                         <th>
-                                            Stock sistema
+                                            Existencia disponible
                                         </th>
 
-                                        <th>
-                                            Nuevo stock
-                                        </th>
+                                        
 
-                                        <th>
-                                            Movimiento
-                                        </th>
+                                        
 
-                                        <th>
-                                            Diferencia
-                                        </th>
+                                        
 
                                     </tr>
 
@@ -1024,34 +977,7 @@
                     </section>
 
 
-                    <section class="warehouse-pending-requests">
-
-
-                        <div class="warehouse-surface-header">
-
-                            <div>
-
-                                <span>
-                                    AUTORIZACIÓN
-                                </span>
-
-                                <strong>
-                                    Solicitudes recientes
-                                </strong>
-
-                            </div>
-
-                        </div>
-
-
-                        <div
-                            id="warehouseInventoryRequests"
-                            class="warehouse-request-list"
-                        >
-                        </div>
-
-
-                    </section>
+                    
 
 
                 </section>
@@ -1684,22 +1610,23 @@
 <script type="text/gg-protected" src="js/almacen-reporte-productos.js"></script>
 
 
-<script type="text/gg-protected" src="js/almacen-movimientos.js?v=wh1"></script>
+<script type="text/gg-protected" src="js/gg-wh-movement-pdf-v10.js?v=10"></script>
+    <script type="text/gg-protected" src="js/almacen-movimientos.js?v=gg10"></script>
 
 <script type="text/gg-protected" src="js/almacen-movimientos-reglas.js"></script>
 
 
-<script type="text/gg-protected" src="js/almacen-inventario-costos.js?v=gg8"></script>
+<script type="text/gg-protected" src="js/almacen-inventario-costos.js?v=gg10"></script>
 
-<script type="text/gg-protected" src="js/almacen-historial.js?v=gg8"></script>
+<script type="text/gg-protected" src="js/almacen-historial.js?v=gg10"></script>
 
 <script type="text/gg-protected" src="js/almacen-herramientas.js"></script>
 
 <script type="text/gg-protected" src="js/gg-material-pdf-v1.js?v=1"></script>
 <script type="text/gg-protected" src="js/gg-wh-bulk-v1.js?v=1"></script>
-<script type="text/gg-protected" src="js/almacen-solicitudes-material.js?v=1"></script>
-<script type="text/gg-protected" src="js/ventas-pdf.js?v=gg8"></script>
-<script type="text/gg-protected" src="js/gg-embarques-v1.js?v=1"></script>
+<script type="text/gg-protected" src="js/almacen-solicitudes-material.js?v=gg10"></script>
+<script type="text/gg-protected" src="js/ventas-pdf.js?v=gg10"></script>
+<script type="text/gg-protected" src="js/gg-embarques-v1.js?v=gg10"></script>
 
 
 <!-- GG_BUZZ_V1 -->
