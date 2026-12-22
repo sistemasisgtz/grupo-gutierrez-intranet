@@ -59,10 +59,29 @@
     render();
   }
 
+  // DISPATCH_ROUTES_V1
+  let dispatchRolesReady = false;
+  let dispatchLoad = 0;
+  async function loadDispatchRoles() {
+    const token = ++dispatchLoad;
+    dispatchRolesReady = false;
+    $("sysSave").disabled = true;
+    $("sysRoles").replaceChildren();
+    note("Consultando permisos de Embarques...");
+    const {data,error}=await db.rpc("gg_dispatch_roles");
+    if(token!==dispatchLoad || $("sysModule").value!=="embarques-rutas")return;
+    if(error){note("Embarques: "+error.message);return;}
+    snapshot.roles=snapshot.roles.filter(r=>r.module!=="embarques-rutas").concat(data||[]);
+    dispatchRolesReady=true;
+    $("sysSave").disabled=false;
+    render();
+    note("Permisos de Embarques sincronizados.");
+  }
   function render() {
     if (!loaded) return;
 
     const module = $("sysModule").value;
+    if(module==="embarques-rutas"&&!dispatchRolesReady)return;
     const search = $("sysSearch").value
       .trim().toLowerCase();
 
@@ -73,7 +92,7 @@
     const root = $("sysRoles");
     root.replaceChildren();
 
-    for (const [role,title] of levels) {
+    for (const [role,title] of (module==="embarques-rutas"?[levels[0]]:levels)) {
       const panel = document.createElement("section");
       panel.className = "sys-role";
 
@@ -293,9 +312,10 @@
 
     if ($("sysModule").value === "nomina") await loadPayrollRoles();
     else if ($("sysModule").value === "tecnologias") await loadTechRoles();
+    else if ($("sysModule").value === "embarques-rutas") await loadDispatchRoles();
     else render();
     renderRequests();
-    note("Permisos sincronizados.");
+    if($("sysModule").value!=="embarques-rutas")note("Permisos sincronizados.");
   }
 
   $("sysModule").onchange = () => {
@@ -313,6 +333,9 @@
     }
 
     active = next;
+    dispatchLoad++;
+    $("sysSave").disabled=false;
+    if(next==="embarques-rutas"){loadDispatchRoles();return;}
     if (next === "nomina") loadPayrollRoles();
     else if (next === "tecnologias") loadTechRoles(); else render();
   };
@@ -321,6 +344,7 @@
 
   $("sysSave").onclick = async () => {
     const module = $("sysModule").value;
+    if(module==="embarques-rutas"&&!dispatchRolesReady){note("Carga primero los permisos.");return;}
     const payload = {};
 
     for (const [role] of levels) {
@@ -332,7 +356,7 @@
     $("sysSave").disabled = true;
 
     const {error} = await db.rpc(
-      module === "nomina" ? "gg_payroll_save_roles" : module === "tecnologias" ? "gg_tec_save_roles" : "gg_sistemas_save_roles",
+      module === "embarques-rutas" ? "gg_dispatch_save_roles" : module === "nomina" ? "gg_payroll_save_roles" : module === "tecnologias" ? "gg_tec_save_roles" : "gg_sistemas_save_roles",
       {
         p_module:module,
         p_roles:payload

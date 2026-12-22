@@ -6,6 +6,7 @@
 
   const paths = {
     nomina: "nomina.html",
+    "embarques-rutas": "embarques-rutas.html", rutas: "rutas.html", // DISPATCH_ROUTES_V1
     tecnologias: "tecnologias.html",
     ventas: "ventas.html",
     "recursos-humanos": "recursos-humanos.html",
@@ -104,7 +105,7 @@
         throw Error("Inicia sesión nuevamente.");
       }
 
-      const {data,error} = module === "nomina"
+      const {data,error} = module === "embarques-rutas" ? await db.rpc("gg_dispatch_can_manage") : module === "rutas" ? {data:true,error:null} : module === "nomina"
         ? await db.rpc("gg_payroll_can_manage")
         : module === "tecnologias"
         ? await db.rpc("gg_tec_has_access")
@@ -118,7 +119,7 @@
           module === "sistemas"
             ? "Solo sistemas@isgtz.com puede entrar."
             : "No tienes acceso a este módulo. Solicita autorización a Sistemas.",
-          module !== "sistemas" && module !== "tecnologias"
+          module !== "sistemas" && module !== "tecnologias" && module !== "embarques-rutas"
         );
         return;
       }

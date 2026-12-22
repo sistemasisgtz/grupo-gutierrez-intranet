@@ -9,6 +9,9 @@ export default defineConfig({
         rollupOptions: {
 
             input: {
+                // DISPATCH_ROUTES_V1
+                dispatchEmbarques: resolve(__dirname, "embarques-rutas.html"),
+                dispatchRutas: resolve(__dirname, "rutas.html"),
                 // GG_BUZZ_MODULES_V1
                 buzzModule0: resolve(__dirname, "almacen.html"),
                 buzzModule1: resolve(__dirname, "autorizacion-presupuesto.html"),

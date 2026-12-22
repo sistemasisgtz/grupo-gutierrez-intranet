@@ -5,7 +5,7 @@
     ['relacion-facturas','Relación de facturas'],
     ['presupuesto-semanal','Presupuesto semanal'],
     ['autorizacion-presupuesto','Autorización de presupuesto'],
-    ['direccion','Dirección'], ['sistemas','Sistemas'], ['cobranza','Cobranza']
+    ['direccion','Dirección'], ['sistemas','Sistemas'], ['cobranza','Cobranza'], ['embarques-rutas','Embarques'], ['rutas','Rutas'] /* DISPATCH_ROUTES_V1 */
   ]);
   const colors = [[115,185,236],[155,148,229],[116,209,192],[218,161,131],[151,180,242],[200,155,213]];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -60,7 +60,7 @@
       const w=board.clientWidth;
       if(!w)return;
       // En móviles se conserva la jerarquía en una cuadrícula de 6 pistas.
-      const compact=w<800 || main.length!==10 || mini.length!==6;
+      const compact=w<800 || main.length!==10;
       board.dataset.liquidCompact=compact?'1':'0';
       if(compact)return;
       const h=w<1280?1040:920;
@@ -100,6 +100,7 @@
         }
       }
       if(chosen){mini.forEach((el,i)=>pos(el,cx+chosen[i].x,cy+chosen[i].y));}
+      else if(mini.length>6){board.dataset.liquidCompact='1';return;}
       else {
         // En anchos intermedios, mantener los minis seguros arriba y abajo si la marca central es demasiado grande.
         const gap=ms+16, innerY=Math.max(168,hero.offsetHeight/2+ms/2+16);
