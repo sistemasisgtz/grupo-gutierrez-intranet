@@ -1,0 +1,1 @@
+.tools .dispatch-date-filter{display:flex;flex-direction:column;gap:3px;flex:0 1 145px;min-width:112px;font-size:11px}.tools .dispatch-date-filter input{width:100%;padding:7px 9px;max-width:none;flex:none;font-size:12px}.tools [data-clear-dates]{align-self:flex-end}.tools .dispatch-date-filter input::-webkit-calendar-picker-indicator{opacity:.8}
