@@ -317,7 +317,7 @@
         wide: true,
 
         body: `
-          ${quote?'<button type="button" class="sales-btn primary" data-gg-create-product>+ Nuevo producto</button>':''}
+          <button type="button" class="sales-btn primary" data-gg-create-product>+ Nuevo producto</button>
           <input
             class="sales-modal-search"
             type="search"
@@ -385,14 +385,24 @@
                   }
                 </em>
               </button>
-              <button type="button" class="ggv31-edit-product" data-gg-edit="${p.id}" title="Editar este producto sin salir de la cotización">Editar</button>
+              <button type="button" class="ggv31-edit-product" data-gg-edit="${p.id}" title="Editar este producto sin salir del documento">Editar</button>
               </div>
             `;
             }).join("") ||
               '<div class="sales-empty">Sin coincidencias.</div>';
           }
 
-          layer.querySelector("[data-gg-create-product]")?.addEventListener("click",()=>GGSalesPlus.quickProduct(document.getElementById("salesQuoteForm"),render));
+          layer.querySelector("[data-gg-create-product]")?.addEventListener("click",()=>{
+            GGSalesPlus.quickProduct(
+              document.getElementById(quote?"salesQuoteForm":"salesRForm"),
+              ()=>{
+                if(!layer.isConnected)return;
+                if(!quote)search.value="";
+                render();
+              },
+              quote?"salesQProductGroup":"salesRGroup"
+            );
+          });
           search.addEventListener("input", render);
 
           list.addEventListener("click", e => {

@@ -38,6 +38,73 @@
     if(!company||!supplier||!agent)throw Error('Completa empresa, proveedor y agente.');
     return GGSalesPDF.purchaseOrderDraft({folio:base?.folio||('ODC'+(company.folio_prefix||'')+'-PENDIENTE'),status:base?.status||'pending',company_id:company.id,company_snapshot:company,supplier_snapshot:supplier,agent_snapshot:agent.name,order_date:val('salesODate'),instructions:val('salesOInstructions'),pickup_address:val('salesPlusAddress')},items);
   }
+  // GG Ventas V13 · resumen local de ODC y remisiones, igual al cálculo del PDF.
+  // Los montos se agrupan por moneda y se suman en centavos.
+  const liveTotalsForms=new WeakMap();
+  const liveTotalsConfig={
+    odc:{qty:'data-o-qty',price:'data-o-price',currency:'data-o-currency',msg:'salesOMsg'},
+    remission_manual:{qty:'data-r-qty',price:'data-r-price',currency:'data-r-currency',iva:'salesRIva',msg:'salesRMsg'},
+    remission_quote:{qty:'data-rq-qty',iva:'salesRQIva',msg:'salesRQMsg',derived:true}
+  };
+  const moneyCurrency=raw=>raw==='USD'?'USD':'M.N.';
+  function summarizeLiveRows(rows,config,ivaEnabled){
+    const sums=new Map(),fallback=new Set();let invalid=false;
+    for(const row of rows){
+      const q=row.querySelector('['+config.qty+']')?.value;
+      const p=config.derived?row.dataset.price:row.querySelector('['+config.price+']')?.value;
+      const currency=moneyCurrency(config.derived?row.dataset.currency:row.querySelector('['+config.currency+']')?.value);
+      fallback.add(currency);
+      // Las partidas sin surtir, o aún sin precio, no suman.
+      if(q==null||q===''||(config.derived&&Number(q)===0))continue;
+      if(p==null||p==='')continue;
+      const quantity=Number(q),price=Number(p);
+      if(!Number.isFinite(quantity)||!Number.isFinite(price)||quantity<=0||price<0){invalid=true;continue;}
+      const cents=Math.round(quantity*price*100);
+      if(!Number.isSafeInteger(cents)||!Number.isSafeInteger((sums.get(currency)||0)+cents)){invalid=true;continue;}
+      sums.set(currency,(sums.get(currency)||0)+cents);
+    }
+    if(!sums.size)sums.set(fallback.values().next().value||'M.N.',0);
+    const totals=Array.from(sums,([currency,subtotal])=>{
+      const iva=ivaEnabled?Math.round(subtotal*.16):0;
+      return {currency,subtotal,iva,total:subtotal+iva};
+    });
+    return {totals,invalid};
+  }
+  function mountLiveTotals(form,kind,rows){
+    const config=liveTotalsConfig[kind];
+    if(!config||liveTotalsForms.has(form))return;
+    const msg=$(config.msg,form);
+    if(!msg)return;
+    const host=document.createElement('div');
+    host.className='sales-doc-totals gg13-live-totals';
+    host.setAttribute('data-gg13-live-totals','');
+    host.setAttribute('aria-label','Resumen de importes');
+    host.setAttribute('aria-live','polite');
+    msg.before(host);
+    let previous=null;
+    function render(){
+      if(!host.isConnected)return;
+      const ivaEnabled=config.iva?Boolean($(config.iva,form)?.checked):true;
+      const {totals,invalid}=summarizeLiveRows(rows(),config,ivaEnabled);
+      const money=(value,currency)=>esc(S().money(value/100,currency));
+      const markup=totals.map(({currency,subtotal,iva,total})=>`<div data-gg13-currency="${currency}">
+        <span>Subtotal ${currency}</span><strong data-gg13-amount="subtotal">${money(subtotal,currency)}</strong>
+        <span>IVA ${ivaEnabled?'16%':'0%'}</span><strong data-gg13-amount="iva">${money(iva,currency)}</strong>
+        <span class="gg13-total-label">Total ${currency}</span><strong class="gg13-total-value" data-gg13-amount="total">${money(total,currency)}</strong>
+      </div>`).join('')+(invalid?'<small class="gg13-invalid">Revisa las cantidades o precios inválidos.</small>':'');
+      if(previous!==markup){host.innerHTML=markup;previous=markup;}
+    }
+    liveTotalsForms.set(form,render);
+    // input cubre captura y las lupas que cargan precios; change cubre moneda/IVA.
+    // El observador existente de partidas invoca refreshLiveTotals al agregar/eliminar.
+    const relevant='['+config.qty+']'+(config.price?', ['+config.price+']':'')+(config.currency?', ['+config.currency+']':'')+(config.iva?', #'+config.iva:'');
+    function onEdit(event){if(event.target===form||event.target.matches?.(relevant))render();}
+    form.addEventListener('input',onEdit);
+    form.addEventListener('change',onEdit);
+    render();
+  }
+  function refreshLiveTotals(form){if(form)liveTotalsForms.get(form)?.();}
+
   function mountForm(form,kind,addLine){
     if(form.dataset.gg5Mounted)return;form.dataset.gg5Mounted='1';
     if(kind!=='quote'){
@@ -61,6 +128,7 @@
     const derived=kind==='remission_quote';
     const rowSelector=derived?'[data-rq-line]':'.sales-line';
     const rows=()=>Array.from(area.children).filter(r=>r.matches(rowSelector));
+    if(kind!=='quote')mountLiveTotals(form,kind,rows);
     // GG_VENTAS_PARTIDAS_V9: controles externos a las partidas.
     // Las filas reales conservan sus elementos, IDs y campos al cambiar de posición.
     const canInsert=!derived&&typeof addLine==='function';
@@ -132,6 +200,7 @@
         ctl.querySelector('[data-gg5-move="down"]').disabled=i===list.length-1;
       }
       syncGaps(list);
+      refreshLiveTotals(form);
     }
     area.addEventListener('click',e=>{
       const button=e.target.closest('[data-gg5-move]');if(!button)return;
@@ -170,5 +239,5 @@
         load().catch(e=>msg.textContent=e.message);
       }});
   }
-  window.GGSalesV5={eye,bindPreview,remissionDraft,orderDraft,mountForm,manageAddresses};
+  window.GGSalesV5={eye,bindPreview,remissionDraft,orderDraft,mountForm,manageAddresses,refreshLiveTotals};
 })();

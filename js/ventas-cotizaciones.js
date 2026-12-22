@@ -834,6 +834,17 @@ function openQuoteForm(base=null,items=[],copy=false){
 
                 <div id="salesQItems"></div></section>
 
+                <section class="gg4-section" style="margin-top:12px">
+                    <div class="sales-lines-head" style="align-items:center;flex-wrap:wrap">
+                        <label for="salesQConditions"><strong>Condiciones y comentarios</strong></label>
+                        <button type="button" class="sales-btn" id="salesQResetConditions">Restablecer desde formato</button>
+                    </div>
+                    <div class="sales-field">
+                        <textarea id="salesQConditions" rows="5" style="width:100%;resize:vertical;min-height:100px" placeholder="Selecciona un formato para cargar sus condiciones."></textarea>
+                        <small>Los cambios se guardan solo en esta cotización y aparecen en su PDF.</small>
+                    </div>
+                </section>
+
                 <div
                     id="salesQTotals"
                     class="sales-doc-totals"
@@ -866,6 +877,7 @@ function openQuoteForm(base=null,items=[],copy=false){
 
             root.querySelector("[data-q-close]").onclick=s.closeModal;
             const form=root.querySelector('#salesQuoteForm');
+            bindQuoteConditions(form,base);
             const refreshFolio=()=>{
                 if(editing)return;
                 const company=s.state.companies.find(c=>c.id===value('salesQCompany'));
@@ -947,6 +959,37 @@ function openQuoteForm(base=null,items=[],copy=false){
             }).finally(()=>{delete form.dataset.gg4Loading;});
         }
     });
+}
+
+// GG_VENTAS_V11: el texto particular pertenece a la cotización, no a sales_formats.
+function bindQuoteConditions(form,base){
+    const select=form.querySelector('#salesQFormat'), input=form.querySelector('#salesQConditions');
+    const reset=form.querySelector('#salesQResetConditions');
+    const fromFormat=()=>String(s.state.formats.find(f=>f.id===select.value)?.conditions??'');
+    const hasSnapshot=base?.format_snapshot && Object.prototype.hasOwnProperty.call(base.format_snapshot,'conditions');
+    let lastFormat=select.value;
+    input.value=hasSnapshot?String(base.format_snapshot.conditions??''):fromFormat();
+    select.addEventListener('change',()=>{
+        // Seleccionar otro formato carga sus textos. Un cambio de etiqueta o la
+        // edición del mismo formato no borra el texto particular.
+        if(select.value===lastFormat)return;
+        lastFormat=select.value;
+        input.value=fromFormat();
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    reset.addEventListener('click',()=>{
+        lastFormat=select.value;
+        input.value=fromFormat();
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    form.addEventListener('ggv3:draftrestored',e=>{
+        lastFormat=select.value;
+        // Borradores anteriores a V11 no contienen este textarea.
+        if(!Object.prototype.hasOwnProperty.call(e.detail?.fields||{},'salesQConditions'))input.value=fromFormat();
+    });
+}
+function quoteConditions(){
+    return document.getElementById('salesQConditions').value;
 }
 
 function openCopySelector(){
@@ -1794,7 +1837,7 @@ async function draftQuotePdf(base,editing){
     if(!selected || !format || !client || !agent)throw Error('Completa empresa, formato, cliente y agente.');
     if(!editing && !company?.folio_prefix)throw Error('Configura primero el folio de la empresa.');
     const salesV3=await GGSalesQuoteV3.previewExtras();
-    return GGSalesPDF.quoteDraft({salesV3,folio:editing?base.folio:company.folio_prefix+'-PENDIENTE',date:value('salesQDate'),status:editing?base.status:'pending',agent:agent.name,client,company:selected,companyDetails:GGSalesPlus.companyDetails(format.id,company?.id || selected?.id,selected),format,items:items.map(i=>({...i,line_total:Math.round(i.quantity*i.unit_price*100)/100})),ivaEnabled:document.getElementById('salesQIva').checked,ivaRate:.16,source:null,remissionDetail:editing?base.remission_detail||'':''});
+    return GGSalesPDF.quoteDraft({salesV3,folio:editing?base.folio:company.folio_prefix+'-PENDIENTE',date:value('salesQDate'),status:editing?base.status:'pending',agent:agent.name,client,company:selected,companyDetails:GGSalesPlus.companyDetails(format.id,company?.id || selected?.id,selected),format:{...format,conditions:quoteConditions()},items:items.map(i=>({...i,line_total:Math.round(i.quantity*i.unit_price*100)/100})),ivaEnabled:document.getElementById('salesQIva').checked,ivaRate:.16,source:null,remissionDetail:editing?base.remission_detail||'':''});
 }
 function collectQuoteItems(){
     return [
@@ -1880,7 +1923,7 @@ async function saveQuote(event,id){
         if(!id && !s.state.companies.find(c=>c.id===value('salesQCompany'))?.folio_prefix)throw Error('Configura el FOLIO de esta empresa antes de guardar.');
         await GGSalesQuoteV3.validateBeforeSave(items,id);
         const beganAt = new Date().toISOString();
-        const {data,error}=await s.db.rpc("sales_save_quote_v4",
+        const {data,error}=await s.db.rpc("sales_save_quote_v11",
             {
                 p_quote_id:id,
                 p_header:{
@@ -1894,7 +1937,8 @@ async function saveQuote(event,id){
                     iva_enabled:document.getElementById("salesQIva").checked,
                     iva_rate:.16
                 },
-                p_items:items
+                p_items:items,
+                p_conditions:quoteConditions()
             }
         );
 

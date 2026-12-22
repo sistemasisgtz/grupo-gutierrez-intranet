@@ -1013,6 +1013,8 @@ function calculateStandalone(row){
             *
             Number(row.querySelector("[data-r-price]").value||0)
         ).toFixed(2);
+    // También refresca si el selector nativo carga un producto sin emitir input.
+    window.GGSalesV5?.refreshLiveTotals?.(row.closest('form'));
 }
 
 function lookupStandalone(
@@ -1046,14 +1048,10 @@ function lookupStandalone(
     }
 
 
-    const products =
-        s.state.products.filter(
-
-            product =>
-                product.group_id ===
-                group
-
-        );
+    // Leer el catálogo en cada búsqueda para incluir las altas de esta lupa.
+    const products = () => s.state.products.filter(
+        product => product.group_id === group && product.active !== false
+    );
 
 
     s.openNestedModal({
@@ -1067,6 +1065,7 @@ function lookupStandalone(
 
         body: `
 
+            <button type="button" class="sales-btn primary" data-rem-create-product>+ Nuevo producto</button>
             <input
                 id="salesRLookup"
                 class="sales-modal-search"
@@ -1109,7 +1108,7 @@ function lookupStandalone(
                             )
                             .innerHTML =
 
-                            products
+                            products()
                                 .filter(
 
                                     product =>
@@ -1267,6 +1266,8 @@ function lookupStandalone(
                             );
 
 
+                        if(!product || !row.isConnected || value('salesRGroup')!==group)return;
+
                         const unit =
                             s.byId(
 
@@ -1360,6 +1361,17 @@ function lookupStandalone(
                     };
 
 
+                layer.querySelector('[data-rem-create-product]').onclick=()=>{
+                    GGSalesPlus.quickProduct(
+                        document.getElementById('salesRForm'),
+                        ()=>{
+                            if(!layer.isConnected)return;
+                            layer.querySelector('#salesRLookup').value='';
+                            render();
+                        },
+                        'salesRGroup'
+                    );
+                };
                 render();
 
             }

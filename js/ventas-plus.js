@@ -299,6 +299,8 @@
         bubbles: true
       })
     );
+    // Los campos del borrador se restauran mediante asignación directa.
+    window.GGSalesV5?.refreshLiveTotals?.(form);
   }
 
   async function draftLoad(kind) {
@@ -761,7 +763,7 @@
 
     S().openNestedModal({
 
-      title: groupField==="salesOProductGroup"?"Nuevo producto para la ODC":"Nuevo producto para la cotización",
+      title: groupField==="salesOProductGroup"?"Nuevo producto para la ODC":groupField==="salesRGroup"?"Nuevo producto para la remisión":"Nuevo producto para la cotización",
 
       wide: true,
 

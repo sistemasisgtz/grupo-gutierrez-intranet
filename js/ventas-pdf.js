@@ -767,7 +767,7 @@
             if (value) y = drawCompactNote(doc, l, data, y, 'DEPENDENCIA', value);
         }
 
-        if (data.deliveryAddress || data.deliveryRecipient) {
+        if (data.kind !== "REMISIÓN" && (data.deliveryAddress || data.deliveryRecipient)) {
             y = drawCompactNote(
                 doc, l, data, y,
                 "DIRECCIÓN DE ENTREGA",
@@ -787,32 +787,6 @@
                 y
 
             );
-
-
-        if (
-            data.kind === "REMISIÓN" &&
-            data.format?.remission_text
-        ) {
-
-            y =
-                drawCompactNote(
-
-                    doc,
-
-                    l,
-
-                    data,
-
-                    y,
-
-                    "REFERENCIA / REMISIÓN",
-
-                    data.format
-                        .remission_text
-
-                );
-
-        }
 
 
         y =
@@ -894,7 +868,7 @@
 
                     y,
 
-                    "   ",
+                    "CONDICIONES Y COMENTARIOS",
 
                     data.format
                         .conditions
@@ -903,6 +877,12 @@
 
         }
 
+
+        // En remisiones la referencia termina inmediatamente encima de las firmas.
+        if(data.kind==="REMISIÓN" && text(data.format?.remission_text).trim()){
+            y=drawTightTextBox(doc,l,data,y,"REFERENCIA / REMISIÓN",data.format.remission_text,
+              {endAt:l.contentBottom-26,alignEnd:true});
+        }
 
         drawSignatureAtBottom(
 
@@ -1126,10 +1106,10 @@
 
 
         // Firma manuscrita: se reserva espacio al final, sin invadir instrucciones ni totales.
-        const signatureTop=l.height-54;
+        const signatureTop=l.contentBottom-20;
         if(y>signatureTop-5){doc.addPage();drawContinuationHeader(doc,l,data);}
         const center=l.width/2;
-        doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...C.text);
+        doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(...C.text);
         doc.text("AUTORIZACIÓN FINANZAS",center,signatureTop,{align:"center"});
         doc.setDrawColor(...C.steel);doc.setLineWidth(.35);
         doc.line(center-42,signatureTop+19,center+42,signatureTop+19);
@@ -1196,11 +1176,11 @@
 
 
         const logoW =
-            54;
+            57;
 
 
         const logoH =
-            27;
+            29;
 
 
         doc.setFillColor(
@@ -1307,6 +1287,9 @@
         // GG V5.4: datos fiscales en el encabezado comercial.
         let headerRuleY = logoY + logoH + 2;
         let overflowCompany = [];
+        let overflowDocument = [];
+        const remission = data.kind === "REMISIÓN";
+        const rightCardWidth=73;
         const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN" || data.kind === "ORDEN DE COMPRA";
         if (commercial) {
             const x = logoX + logoW + 5;
@@ -1317,41 +1300,41 @@
             const kindW = doc.getTextWidth(text(data.kind));
             doc.setFontSize(9.5);
             const folioW = doc.getTextWidth(text(data.folio));
-            const maxW = Math.max(20, right - Math.max(32, kindW, folioW) - 5 - x);
-            doc.setFontSize(12.3);
+            const maxW = Math.max(20, right - (remission?rightCardWidth:Math.max(32, kindW, folioW)) - 4 - x);
+            doc.setFontSize(11.7);
             doc.setTextColor(...C.text);
             const nameLines = wrapPreservingBreaks(doc, data.company?.name || "EMPRESA", maxW);
             let nameY = 13.8;
             for (let i=0;i<nameLines.length;i++) {
                 if(nameY>55){overflowCompany.push(...nameLines.slice(i));break;}
                 doc.text(nameLines[i], x, nameY);
-                nameY += 4.9;
+                nameY += 4.4;
             }
-            let subtitleY = nameY + 0.9;
+            let subtitleY = nameY + 0.35;
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(7);
+            doc.setFontSize(6.5);
             doc.setTextColor(...C.muted);
             for (const line of wrapPreservingBreaks(doc, "GRUPO GUTIERREZ · DOCUMENTO COMERCIAL", maxW)) {
                 doc.text(line, x, subtitleY);
-                subtitleY += 3.15;
+                subtitleY += 2.9;
             }
             const details = text(data.companyDetails).trim();
             if (details) {
                 doc.setFont("helvetica","bold");
-                doc.setFontSize(7.3);
+                doc.setFontSize(7.15);
                 doc.setTextColor(...C.text);
                 const lines = wrapPreservingBreaks(doc, details, maxW);
-                let detailY = subtitleY + 1.1;
+                let detailY = subtitleY + 0.6;
                 // Normalmente cabe en el hueco actual. Si es extenso, crecer
                 // hasta 75 mm; contenido excepcional continúa en una sección paginada.
                 for (let i = 0; i < lines.length; i++) {
                     if (detailY > 72) { overflowCompany.push(...lines.slice(i)); break; }
                     doc.text(lines[i], x, detailY);
-                    headerRuleY = Math.max(headerRuleY, detailY + 3.3);
-                    detailY += 3.3;
+                    headerRuleY = Math.max(headerRuleY, detailY + 3.15);
+                    detailY += 3.15;
                 }
             }
-            headerRuleY = Math.max(headerRuleY, subtitleY + 0.3);
+            headerRuleY = Math.max(headerRuleY, subtitleY + 0.7);
         } else {
             doc.setTextColor(
                 ...C.text
@@ -1424,6 +1407,11 @@
             );
         }
 
+        if(remission){
+            const result=drawRemissionDocumentHeader(doc,l,data,rightCardWidth,logoY);
+            headerRuleY=Math.max(headerRuleY,result.bottom+1.8);
+            overflowDocument=result.overflow;
+        }else{
         doc.setTextColor(
             ...C.navy
         );
@@ -1507,6 +1495,8 @@
         );
 
 
+        }
+
         doc.setDrawColor(
             ...C.line
         );
@@ -1531,12 +1521,13 @@
 
         );
 
-        let nextY = headerRuleY + 5;
+        let nextY = headerRuleY + 2.8;
         if (overflowCompany.length) {
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(7.3);
             nextY = drawLongTextSection(doc, l, data, nextY,
                 "DATOS DE LA EMPRESA · CONTINUACIÓN", overflowCompany.join("\n"));
+        }
+        if(overflowDocument.length){
+            nextY=drawLongTextSection(doc,l,data,nextY,"DATOS DEL DOCUMENTO · CONTINUACIÓN",overflowDocument.join("\n"));
         }
         return nextY;
 
@@ -1865,9 +1856,10 @@
         }
 
 
+        if(data.kind==="REMISIÓN")return drawRemissionClientCard(doc,l,data,y,left);
+
         // IMPORTANTE:
         // NO mostramos usuario ni correo del creador.
-
         const right = [
 
             [
@@ -2072,173 +2064,108 @@
     // TARJETAS DE INFORMACIÓN
     // =========================================================
 
-    function drawTwoCards(
-        doc,
-        l,
-        data,
-        y,
-        leftTitle,
-        leftEntries,
-        rightTitle,
-        rightEntries
-    ) {
-
-
-        const gap =
-            4;
-
-
-        const leftWidth =
-            118;
-
-
-        const rightWidth =
-
-            l.contentWidth
-            -
-            leftWidth
-            -
-            gap;
-
-
-        const height =
-            Math.max(
-
-                measureCard(
-
-                    doc,
-
-                    leftEntries,
-
-                    leftWidth
-
-                ),
-
-                measureCard(
-
-                    doc,
-
-                    rightEntries,
-
-                    rightWidth
-
-                )
-
-            );
-
-
-        if(height>l.contentBottom-24){
-            doc.setFont("helvetica","bold");doc.setFontSize(7.05);
-            y=drawLongTextSection(doc,l,data,y,leftTitle,leftEntries.map(([k,v])=>k+": "+text(v)).join("\n"));
-            doc.setFont("helvetica","bold");doc.setFontSize(7.05);
-            return drawLongTextSection(doc,l,data,y,rightTitle,rightEntries.map(([k,v])=>k+": "+text(v)).join("\n"));
-        }
-
-        if (
-            y
-            +
-            height
-            >
-            l.contentBottom
-        ) {
-
-            doc.addPage();
-
-
-            y =
-                drawContinuationHeader(
-
-                    doc,
-
-                    l,
-
-                    data
-
-                );
-
-        }
-
-
-        drawInfoCard(
-
-            doc,
-
-            l.margin,
-
-            y,
-
-            leftWidth,
-
-            height,
-
-            leftTitle,
-
-            leftEntries
-
-        );
-
-
-        drawInfoCard(
-
-            doc,
-
-            l.margin
-            +
-            leftWidth
-            +
-            gap,
-
-            y,
-
-            rightWidth,
-
-            height,
-
-            rightTitle,
-
-            rightEntries
-
-        );
-
-
-        return y
-            +
-            height
-            +
-            5;
-
-    }
-
-
-    // GG_VENTAS_2026_V2: datos compactos, conserva todos los campos.
-    function cardRows(doc,entries,width) {
-        const labelWidth=Math.min(32,Math.max(20,width*.38)), valueWidth=width-labelWidth-7;
+    // GG PDF V12: tarjetas con altura independiente, renglones medidos.
+    const CARD_STEP=3.1, CARD_TITLE_H=4.8, CARD_BODY_PAD=1.3;
+    function cardRows(doc,entries,width){
+        const labelWidth=Math.min(28,Math.max(18,width*.29));
+        const valueWidth=width-labelWidth-4.2;
         return entries.map(([label,value])=>{
-            doc.setFont("helvetica","bold");doc.setFontSize(6.35);
-            const labels=wrapPreservingBreaks(doc,String(label)+":",labelWidth-2);
+            doc.setFont("helvetica","bold");doc.setFontSize(6.45);
+            const labels=wrapPreservingBreaks(doc,String(label)+":",labelWidth-1.2);
             doc.setFontSize(7.05);
-            const lines=wrapPreservingBreaks(doc,text(value),Math.max(12,valueWidth));
-            return {labels,lines,labelWidth,height:Math.max(4,Math.max(labels.length,lines.length)*3.35+.5)};
+            const lines=wrapPreservingBreaks(doc,text(value),Math.max(10,valueWidth));
+            return {labelWidth,labels,lines,height:Math.max(labels.length,lines.length)*CARD_STEP+.35};
         });
     }
-    function measureCard(doc, entries, width) {
-        return 12+cardRows(doc,entries,width).reduce((total,r)=>total+r.height,0);
-    }
-    function drawInfoCard(doc,x,y,width,height,title,entries) {
-        const rows=cardRows(doc,entries,width);
+    function rowsHeight(rows){return rows.reduce((sum,r)=>sum+r.height,0);}
+    function cardHeight(rows,titleHeight=CARD_TITLE_H){return titleHeight+CARD_BODY_PAD+rowsHeight(rows)+.9;}
+    function drawCardFrame(doc,x,y,w,h,titleHeight=CARD_TITLE_H){
         doc.setFillColor(...C.pale);doc.setDrawColor(...C.line);
-        doc.roundedRect(x,y,width,height,1.4,1.4,'FD');
-        doc.setFillColor(...C.paleBlue);doc.rect(x+.15,y+.15,width-.3,5.8,'F');
+        doc.roundedRect(x,y,w,h,1.05,1.05,'FD');
+        doc.setFillColor(...C.paleBlue);doc.rect(x+.17,y+.17,w-.34,titleHeight-.17,'F');
+    }
+    function drawMeasuredRow(doc,row,x,baseline){
+        doc.setFont('helvetica','bold');doc.setFontSize(6.45);doc.setTextColor(...C.muted);
+        row.labels.forEach((line,i)=>doc.text(line,x+1.7,baseline+i*CARD_STEP));
+        doc.setFontSize(7.05);doc.setTextColor(...C.text);
+        row.lines.forEach((line,i)=>doc.text(line,x+row.labelWidth+2,baseline+i*CARD_STEP));
+    }
+    function drawInfoCard(doc,x,y,w,title,rows){
+        const h=cardHeight(rows);
+        drawCardFrame(doc,x,y,w,h);
         doc.setFont('helvetica','bold');doc.setTextColor(...C.navy);doc.setFontSize(7);
-        doc.text(title,x+2.5,y+4.1);
-        let rowY=y+9;
-        for(const row of rows){
-            doc.setFont('helvetica','bold');doc.setFontSize(6.35);doc.setTextColor(...C.muted);
-            row.labels.forEach((line,i)=>doc.text(line,x+2.5,rowY+i*3.35));
-            doc.setFontSize(7.05);doc.setTextColor(...C.text);
-            row.lines.forEach((line,i)=>doc.text(line,x+row.labelWidth+3,rowY+i*3.35));
-            rowY+=row.height;
+        doc.text(title,x+1.7,y+3.45);
+        let baseline=y+CARD_TITLE_H+CARD_BODY_PAD+1.05;
+        for(const row of rows){drawMeasuredRow(doc,row,x,baseline);baseline+=row.height;}
+        return h;
+    }
+    function drawTwoCards(doc,l,data,y,leftTitle,leftEntries,rightTitle,rightEntries){
+        const gap=3,leftW=116,rightW=l.contentWidth-leftW-gap;
+        const left=cardRows(doc,leftEntries,leftW),right=cardRows(doc,rightEntries,rightW);
+        const height=Math.max(cardHeight(left),cardHeight(right));
+        if(height>l.contentBottom-21){
+            y=drawLongTextSection(doc,l,data,y,leftTitle,leftEntries.map(([k,v])=>k+": "+text(v)).join("\n"));
+            return drawLongTextSection(doc,l,data,y,rightTitle,rightEntries.map(([k,v])=>k+": "+text(v)).join("\n"));
         }
+        if(y+height>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
+        drawInfoCard(doc,l.margin,y,leftW,leftTitle,left);
+        drawInfoCard(doc,l.margin+leftW+gap,y,rightW,rightTitle,right);
+        return y+height+2.2;
+    }
+    function drawRemissionDocumentHeader(doc,l,data,width,y){
+        const entries=[["Fecha",s.date(data.date)],["Agente",data.agent||"—"]];
+        if(data.source)entries.push(["Cotización",data.source]);
+        if(data.deliveryRecipient)entries.push(["Recibe",data.deliveryRecipient]);
+        if(data.deliveryAddress)entries.push(["Dirección de entrega",data.deliveryAddress]);
+        const x=l.width-l.margin-width;
+        doc.setFont('helvetica','bold');doc.setFontSize(8.5);
+        const folioLines=wrapPreservingBreaks(doc,data.folio,width-4);
+        // Las referencias normales caben arriba. Un texto extraordinariamente largo
+        // continúa inmediatamente bajo la cabecera, sin perder contenido.
+        const visibleFolio=folioLines.slice(0,4);
+        const headH=6.4+visibleFolio.length*3.4;
+        const rows=cardRows(doc,entries,width),kept=[],overflow=[];
+        let h=headH+CARD_BODY_PAD+.9;
+        if(folioLines.length>4)overflow.push("Folio: "+folioLines.slice(4).join(" "));
+        rows.forEach((row,i)=>{
+            if(!overflow.length&&h+row.height<=78){kept.push(row);h+=row.height;}
+            else overflow.push(entries[i][0]+": "+text(entries[i][1]));
+        });
+        drawCardFrame(doc,x,y,width,h,headH);
+        doc.setFont('helvetica','bold');doc.setFontSize(10.6);doc.setTextColor(...C.navy);
+        doc.text("REMISIÓN",x+2,y+4.65);
+        doc.setFontSize(8.5);doc.setTextColor(...C.steel);
+        visibleFolio.forEach((line,i)=>doc.text(line,x+2,y+8.15+i*3.4));
+        let baseline=y+headH+CARD_BODY_PAD+1.05;
+        for(const row of kept){drawMeasuredRow(doc,row,x,baseline);baseline+=row.height;}
+        return {bottom:y+h,overflow};
+    }
+    function drawRemissionClientCard(doc,l,data,y,entries){
+        if(!entries.length)return y;
+        if(entries.length===1){
+            const rows=cardRows(doc,entries,l.contentWidth),height=cardHeight(rows);
+            if(height>l.contentBottom-21)return drawLongTextSection(doc,l,data,y,"DATOS DEL CLIENTE",entries.map(([k,v])=>k+": "+text(v)).join("\n"));
+            if(y+height>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
+            drawInfoCard(doc,l.margin,y,l.contentWidth,"DATOS DEL CLIENTE",rows);
+            return y+height+2.2;
+        }
+        const w=l.contentWidth/2;
+        const rows=cardRows(doc,entries,w);
+        const pairs=[];
+        for(let i=0;i<rows.length;i+=2)pairs.push([rows[i],rows[i+1],Math.max(rows[i].height,rows[i+1]?.height||0)]);
+        const h=CARD_TITLE_H+CARD_BODY_PAD+.9+pairs.reduce((sum,p)=>sum+p[2],0);
+        if(h>l.contentBottom-21)return drawLongTextSection(doc,l,data,y,"DATOS DEL CLIENTE",entries.map(([k,v])=>k+": "+text(v)).join("\n"));
+        if(y+h>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
+        drawCardFrame(doc,l.margin,y,l.contentWidth,h);
+        doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...C.navy);
+        doc.text("DATOS DEL CLIENTE",l.margin+1.7,y+3.45);
+        let baseline=y+CARD_TITLE_H+CARD_BODY_PAD+1.05;
+        for(const [a,b,height] of pairs){
+            drawMeasuredRow(doc,a,l.margin,baseline);
+            if(b)drawMeasuredRow(doc,b,l.margin+w,baseline);
+            baseline+=height;
+        }
+        return y+h+2.2;
     }
 
     // =========================================================
@@ -2246,368 +2173,82 @@
     // =========================================================
 
     // GG_VENTAS_2026_V2: una franja breve para las referencias.
-    function drawCompactNote(doc,l,data,y,title,value,boldFirst="") {
-        doc.setFont('helvetica','normal');
-        doc.setFontSize(6.2);
-        const lines=wrapPreservingBreaks(doc,value,l.contentWidth-46);
-        doc.setFont('helvetica','bold');
-        const first=boldFirst?wrapPreservingBreaks(doc,boldFirst,l.contentWidth-46):[];
-        const height=Math.max(8.1,4.8+(lines.length+first.length)*2.9);
-        if(y+height>l.contentBottom){
-            doc.addPage(); y=drawContinuationHeader(doc,l,data);
-        }
-        doc.setFillColor(...C.pale);
-        doc.setDrawColor(...C.line);
-        doc.roundedRect(l.margin,y,l.contentWidth,height,1.4,1.4,'FD');
-        doc.setFont('helvetica','bold');doc.setFontSize(5.6);
-        doc.setTextColor(...C.steel);
-        doc.text(title,l.margin+2.5,y+4);
-        doc.setFont('helvetica','normal');doc.setFontSize(6.2);
-        doc.setTextColor(...C.text);
-        if(first.length){doc.setFont('helvetica','bold');doc.text(first,l.margin+43,y+4);doc.setFont('helvetica','normal');}
-        doc.text(lines,l.margin+43,y+4+first.length*2.9);
-        return y+height+2.2;
+    function drawCompactNote(doc,l,data,y,title,value,boldFirst=""){
+        return drawTightTextBox(doc,l,data,y,title,[boldFirst,value].filter(v=>text(v).length).join("\n"));
     }
-
-    // =========================================================
-    // CONDICIONES / INSTRUCCIONES
-    // =========================================================
-
-    function drawLongTextSection(
-        doc,
-        l,
-        data,
-        y,
-        title,
-        value
-    ) {
-
-
-        const lines =
-            wrapPreservingBreaks(
-
-                doc,
-
-                value,
-
-                l.contentWidth
-                -
-                8
-
-            );
-
-
-        let index =
-            0;
-
-
-        while (
-            index
-            <
-            lines.length
-        ) {
-
-
-            y =
-                drawSectionTitle(
-
-                    doc,
-
-                    l,
-
-                    data,
-
-                    y,
-
-                    index ===
-                    0
-
-                        ?
-
-                        title
-
-                        :
-
-                        `${title} · CONTINUACIÓN`
-
-                );
-
-
-            const available =
-
-                l.contentBottom
-                -
-                y
-                -
-                2;
-
-
-            const maxLines =
-                Math.max(
-
-                    1,
-
-                    Math.floor(
-
-                        (
-                            available
-                            -
-                            7
-                        )
-                        /
-                        3.15
-
-                    )
-
-                );
-
-
-            const chunk =
-                lines.slice(
-
-                    index,
-
-                    index
-                    +
-                    maxLines
-
-                );
-
-
-            const boxHeight =
-
-                7
-                +
-                chunk.length
-                *
-                3.15;
-
-
-            doc.setFillColor(
-                ...C.pale
-            );
-
-
-            doc.setDrawColor(
-                ...C.line
-            );
-
-
-            doc.roundedRect(
-
-                l.margin,
-
-                y,
-
-                l.contentWidth,
-
-                boxHeight,
-
-                2,
-
-                2,
-
-                "FD"
-
-            );
-
-
-            doc.setTextColor(
-                ...C.text
-            );
-
-
-            doc.setFont(
-                "helvetica",
-                "normal"
-            );
-
-
-            doc.setFontSize(
-                6.2
-            );
-
-
-            doc.text(
-
-                chunk,
-
-                l.margin
-                +
-                4,
-
-                y
-                +
-                5
-
-            );
-
-
-            y +=
-                boxHeight
-                +
-                5;
-
-
-            index +=
-                chunk.length;
-
-
-            if (
-                index
-                <
-                lines.length
-            ) {
-
-                doc.addPage();
-
-
-                y =
-                    drawContinuationHeader(
-
-                        doc,
-
-                        l,
-
-                        data
-
-                    );
-
+    function drawLongTextSection(doc,l,data,y,title,value){
+        return drawTightTextBox(doc,l,data,y,title,value);
+    }
+    function drawTightTextBox(doc,l,data,y,title,value,options={}){
+        const source=text(value);
+        if(!source.trim())return y;
+        const step=3.13,padding=1.8,bodySize=7.05,labelSize=6.65;
+        const endAt=options.endAt??l.contentBottom;
+        const labelWidth=Math.min(40,Math.max(28,l.contentWidth*.20));
+        doc.setFont('helvetica','bold');doc.setFontSize(labelSize);
+        const labelLines=wrapPreservingBreaks(doc,title,labelWidth-3);
+        doc.setFontSize(bodySize);
+        const sideLines=wrapPreservingBreaks(doc,source,l.contentWidth-labelWidth-3.7);
+        const wideLines=wrapPreservingBreaks(doc,source,l.contentWidth-4);
+        const useSide=(Math.max(labelLines.length,sideLines.length)*step+padding*2)<=
+            ((wideLines.length+1)*step+padding*2+.45);
+        const lines=useSide?sideLines:wideLines;
+        let offset=0;
+        while(offset<lines.length){
+            const caption=offset?title+" · CONT.":title;
+            doc.setFont('helvetica','bold');doc.setFontSize(labelSize);
+            const captions=wrapPreservingBreaks(doc,caption,useSide?labelWidth-3:l.contentWidth-4);
+            const header=useSide?0:captions.length*step+.45;
+            const calcH=n=>padding*2+header+Math.max(useSide?captions.length:0,n)*step;
+            // Si la referencia completa cabe en una hoja limpia con sus firmas,
+            // mantenerla íntegra. Si es muy extensa, repartirla sin truncar.
+            const total=calcH(lines.length-offset);
+            if(options.alignEnd&&total<=endAt-21&&y+total>endAt){
+                doc.addPage();y=drawContinuationHeader(doc,l,data);
             }
-
+            if((options.alignEnd?endAt:l.contentBottom)-y<calcH(1)){
+                doc.addPage();y=drawContinuationHeader(doc,l,data);
+            }
+            const bound=options.alignEnd?endAt:l.contentBottom;
+            const available=Math.floor((bound-y-padding*2-header+1e-6)/step);
+            const count=Math.min(lines.length-offset,available);
+            if(count<1||calcH(count)>bound-y+1e-5)throw Error("No hay espacio para los datos adicionales del PDF.");
+            const final=offset+count===lines.length,height=calcH(count);
+            if(final&&options.alignEnd)y=Math.max(y,endAt-height);
+            doc.setFillColor(...C.pale);doc.setDrawColor(...C.line);
+            doc.roundedRect(l.margin,y,l.contentWidth,height,1,1,"FD");
+            doc.setTextColor(...C.steel);doc.setFont('helvetica','bold');doc.setFontSize(labelSize);
+            captions.forEach((line,i)=>doc.text(line,l.margin+2,y+padding+2.05+i*step));
+            if(useSide){
+                doc.setDrawColor(...C.line);doc.setLineWidth(.16);
+                doc.line(l.margin+labelWidth,y+.25,l.margin+labelWidth,y+height-.25);
+            }
+            doc.setTextColor(...C.text);doc.setFontSize(bodySize);
+            lines.slice(offset,offset+count).forEach((line,i)=>doc.text(line,l.margin+(useSide?labelWidth+1.5:2),y+padding+header+2.05+i*step));
+            offset+=count;y+=height+1.6;
+            if(!final){doc.addPage();y=drawContinuationHeader(doc,l,data);}
         }
-
-
         return y;
-
     }
-
 
     // =========================================================
     // TÍTULO DE SECCIÓN
     // =========================================================
 
-    function drawSectionTitle(
-        doc,
-        l,
-        data,
-        y,
-        title
-    ) {
-
-
-        if (
-            y
-            +
-            22
-            >
-            l.contentBottom
-        ) {
-
-            doc.addPage();
-
-
-            y =
-                drawContinuationHeader(
-
-                    doc,
-
-                    l,
-
-                    data
-
-                );
-
+    function drawSectionTitle(doc,l,data,y,title) {
+        if(y+24>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
+        doc.setFont("helvetica","bold");doc.setFontSize(7.1);
+        const width=Math.min(l.contentWidth,Math.max(42,doc.getTextWidth(title)+8));
+        doc.setFillColor(...C.navy);
+        doc.roundedRect(l.margin,y,width,5.4,1.1,1.1,"F");
+        doc.setTextColor(...C.white);
+        doc.text(title,l.margin+3,y+3.85);
+        if(width+4<l.contentWidth){
+            doc.setDrawColor(...C.line);
+            doc.line(l.margin+width+4,y+2.7,l.width-l.margin,y+2.7);
         }
-
-
-        doc.setFillColor(
-            ...C.navy
-        );
-
-
-        doc.roundedRect(
-
-            l.margin,
-
-            y,
-
-            42,
-
-            6.5,
-
-            1.5,
-
-            1.5,
-
-            "F"
-
-        );
-
-
-        doc.setTextColor(
-            ...C.white
-        );
-
-
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
-
-
-        doc.setFontSize(
-            5.8
-        );
-
-
-        doc.text(
-
-            title,
-
-            l.margin
-            +
-            3,
-
-            y
-            +
-            4.4
-
-        );
-
-
-        doc.setDrawColor(
-            ...C.line
-        );
-
-
-        doc.line(
-
-            l.margin
-            +
-            46,
-
-            y
-            +
-            3.25,
-
-            l.width
-            -
-            l.margin,
-
-            y
-            +
-            3.25
-
-        );
-
-
-        return y
-            +
-            9;
-
+        return y+7;
     }
-
 
     // =========================================================
     // CAMPOS DEFAULT
@@ -3296,373 +2937,31 @@
         return apocope(integer(whole))+' '+unit+' CON '+apocope(integer(fraction))+' '+centsUnit;
     }
 
-    function drawTotals(
-        doc,
-        l,
-        data,
-        items,
-        ivaEnabled,
-        ivaRate,
-        y
-    ) {
-
-
-        const currencies = [
-
-            ...new Set(
-
-                items.map(
-
-                    item =>
-                        item.currency
-                        ||
-                        "M.N."
-
-                )
-
-            )
-
-        ];
-
-
-        for (
-            const currency
-            of currencies
-        ) {
-
-
-            const subtotal =
-                items
-                    .filter(
-
-                        item =>
-
-                            (
-                                item.currency
-                                ||
-                                "M.N."
-                            )
-                            ===
-                            currency
-
-                    )
-                    .reduce(
-
-                        (
-                            sum,
-                            item
-                        ) => {
-
-
-                            return sum
-                                +
-                                Number(
-
-                                    item.line_total
-
-                                    ??
-
-                                    (
-                                        Number(
-                                            item.quantity
-                                            ||
-                                            0
-                                        )
-                                        *
-                                        Number(
-                                            item.unit_price
-                                            ||
-                                            0
-                                        )
-                                    )
-
-                                );
-
-                        },
-
-                        0
-
-                    );
-
-
-            const iva =
-
-                ivaEnabled
-
-                    ?
-
-                    subtotal
-                    *
-                    Number(
-                        ivaRate
-                        ||
-                        0
-                    )
-
-                    :
-
-                    0;
-
-
-            const total =
-                subtotal
-                +
-                iva;
-
-
+    function drawTotals(doc,l,data,items,ivaEnabled,ivaRate,y){
+        const currencies=[...new Set(items.map(item=>item.currency||"M.N."))];
+        for(const currency of currencies){
+            const subtotal=items.filter(i=>(i.currency||"M.N.")===currency)
+              .reduce((sum,item)=>sum+Number(item.line_total??(Number(item.quantity||0)*Number(item.unit_price||0))),0);
+            const iva=ivaEnabled?subtotal*Number(ivaRate||0):0,total=subtotal+iva;
             const words=wordsAmount(total,currency);
-            const boxWidth=118;
-            doc.setFont('helvetica','normal');
-            doc.setFontSize(6.1);
-            const wordLines=doc.splitTextToSize(words,boxWidth-9);
-            const baseHeight=ivaEnabled?26:20;
-            const boxHeight=baseHeight+7+wordLines.length*3.1;
-
-
-            if (
-                y
-                +
-                boxHeight
-                >
-                l.contentBottom
-            ) {
-
-                doc.addPage();
-
-
-                y =
-                    drawContinuationHeader(
-
-                        doc,
-
-                        l,
-
-                        data
-
-                    );
-
-            }
-
-
-            const x =
-
-                l.width
-                -
-                l.margin
-                -
-                boxWidth;
-
-
-            doc.setFillColor(
-                ...C.pale
-            );
-
-
-            doc.setDrawColor(
-                ...C.line
-            );
-
-
-            doc.roundedRect(
-
-                x,
-
-                y,
-
-                boxWidth,
-
-                boxHeight,
-
-                2,
-
-                2,
-
-                "FD"
-
-            );
-
-
-            doc.setFillColor(
-                ...C.paleBlue
-            );
-
-
-            doc.roundedRect(
-
-                x,
-
-                y,
-
-                boxWidth,
-
-                6,
-
-                2,
-
-                2,
-
-                "F"
-
-            );
-
-
-            doc.rect(
-
-                x,
-
-                y
-                +
-                3,
-
-                boxWidth,
-
-                3,
-
-                "F"
-
-            );
-
-
-            doc.setTextColor(
-                ...C.navy
-            );
-
-
-            doc.setFont(
-                "helvetica",
-                "bold"
-            );
-
-
-            doc.setFontSize(
-                5.8
-            );
-
-
-            doc.text(
-
-                `RESUMEN ${currency}`,
-
-                x
-                +
-                3,
-
-                y
-                +
-                4.2
-
-            );
-
-
-            let rowY =
-                y
-                +
-                11;
-
-
-            drawMoneyRow(
-
-                doc,
-
-                x,
-
-                rowY,
-
-                boxWidth,
-
-                "Subtotal",
-
-                subtotal,
-
-                currency,
-
-                false
-
-            );
-
-
-            rowY +=
-                5;
-
-
-            if (
-                ivaEnabled
-            ) {
-
-                drawMoneyRow(
-
-                    doc,
-
-                    x,
-
-                    rowY,
-
-                    boxWidth,
-
-                    `IVA ${
-                        (
-                            Number(
-                                ivaRate
-                                ||
-                                0
-                            )
-                            *
-                            100
-                        )
-                        .toFixed(
-                            0
-                        )
-                    }%`,
-
-                    iva,
-
-                    currency,
-
-                    false
-
-                );
-
-
-                rowY +=
-                    5;
-
-            }
-
-
-            drawMoneyRow(
-
-                doc,
-
-                x,
-
-                rowY,
-
-                boxWidth,
-
-                "TOTAL",
-
-                total,
-
-                currency,
-
-                true
-
-            );
-
-
-            doc.setTextColor(...C.steel);
-            doc.setFont('helvetica','normal');
-            doc.setFontSize(6.1);
-            doc.text(wordLines,x+4,y+baseHeight+3.2);
-            y += boxHeight+3;
-
+            const rows=[["Subtotal",subtotal,false],...(ivaEnabled?[[`IVA ${(Number(ivaRate||0)*100).toFixed(0)}%`,iva,false]]:[]),["TOTAL",total,true]];
+            const boxWidth=108,headH=4.5,step=3.75,wordStep=2.85;
+            doc.setFont('helvetica','normal');doc.setFontSize(6.1);
+            const wordLines=wrapPreservingBreaks(doc,words,boxWidth-5);
+            const baseH=headH+1+rows.length*step;
+            const boxHeight=baseH+1+wordLines.length*wordStep+1;
+            if(y+boxHeight>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
+            const x=l.width-l.margin-boxWidth;
+            drawCardFrame(doc,x,y,boxWidth,boxHeight,headH);
+            doc.setFont("helvetica","bold");doc.setFontSize(6.6);doc.setTextColor(...C.navy);
+            doc.text(`RESUMEN ${currency}`,x+2,y+3.3);
+            rows.forEach(([label,value,bold],i)=>drawMoneyRow(doc,x,y+headH+3.2+i*step,boxWidth,label,value,currency,bold));
+            doc.setTextColor(...C.steel);doc.setFont('helvetica','normal');doc.setFontSize(6.1);
+            wordLines.forEach((line,i)=>doc.text(line,x+2.5,y+baseH+2.5+i*wordStep));
+            y+=boxHeight+1.6;
         }
-
-
         return y;
-
     }
-
 
     function drawMoneyRow(
         doc,
@@ -3782,15 +3081,15 @@
 
         if(data.kind==='REMISIÓN'){
             // GG V5.2: encabezado arriba y una sola línea por persona.
-            const top=l.height-58;
-            if(currentY>top-5){doc.addPage();drawContinuationHeader(doc,l,data);}
+            const top=l.contentBottom-19.5;
+            if(currentY>top-3.2){doc.addPage();drawContinuationHeader(doc,l,data);}
             const w=(l.contentWidth-12)/2;
             for(const [idx,label] of ['ENTREGÓ (nombre y firma)','RECIBIÓ (nombre y firma)'].entries()){
                 const x=l.margin+idx*(w+12), center=x+w/2;
                 doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...C.text);
                 doc.text(label,center,top,{align:'center'});
                 doc.setDrawColor(...C.steel);doc.setLineWidth(.35);
-                doc.line(x+4,top+20,x+w-4,top+20);
+                doc.line(x+4,top+17,x+w-4,top+17);
             }
             return;
         }

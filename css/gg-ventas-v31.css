@@ -97,3 +97,12 @@
   .gg9-insert-gap { height:32px; min-height:32px; }
   .gg9-insert-gap > span { opacity:1; border-color:var(--line); background:var(--surface2); padding:4px 10px; }
 }
+
+
+/* GG Ventas V13: resumen compacto y legible al final de la captura. */
+.sales-doc-totals.gg13-live-totals{gap:8px;margin:9px 0 4px;align-items:flex-start}
+.sales-doc-totals.gg13-live-totals>div{font-size:12px;line-height:1.35;min-width:min(236px,100%);max-width:100%;box-sizing:border-box;padding:9px 12px;gap:4px 15px}
+.gg13-live-totals>div>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.gg13-live-totals .gg13-total-label,.gg13-live-totals .gg13-total-value{border-top:1px solid var(--line);padding-top:5px;font-weight:800}
+.gg13-live-totals .gg13-invalid{flex-basis:100%;text-align:right;color:#e59b44;font-size:11px}
+@media(max-width:480px){.sales-doc-totals.gg13-live-totals>div{width:100%}}
