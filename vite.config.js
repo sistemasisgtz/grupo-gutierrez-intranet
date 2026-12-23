@@ -11,6 +11,7 @@ export default defineConfig({
             input: {
                 // DISPATCH_ROUTES_V1
                 dispatchEmbarques: resolve(__dirname, "embarques-rutas.html"),
+                operaciones: resolve(__dirname, "operaciones.html"),
                 dispatchRutas: resolve(__dirname, "rutas.html"),
                 // GG_BUZZ_MODULES_V1
                 buzzModule0: resolve(__dirname, "almacen.html"),

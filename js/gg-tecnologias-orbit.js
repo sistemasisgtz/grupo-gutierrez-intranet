@@ -5,7 +5,7 @@
     ['relacion-facturas','Relación de facturas'],
     ['presupuesto-semanal','Presupuesto semanal'],
     ['autorizacion-presupuesto','Autorización de presupuesto'],
-    ['direccion','Dirección'], ['sistemas','Sistemas'], ['cobranza','Cobranza'], ['embarques-rutas','Embarques'], ['rutas','Rutas'] /* DISPATCH_ROUTES_V1 */
+    ['direccion','Dirección'], ['sistemas','Sistemas'], ['cobranza','Cobranza'], ['embarques-rutas','Embarques'], ['rutas','Rutas'], ['operaciones','Operaciones'] /* DISPATCH_ROUTES_V1 */
   ]);
   const colors = [[115,185,236],[155,148,229],[116,209,192],[218,161,131],[151,180,242],[200,155,213]];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -1,0 +1,73 @@
+/* GG/LO · Reportes V15. Consultas en memoria sobre filas autorizadas. Sin dependencias de gráficos. */
+(()=>{
+'use strict';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str=v=>String(v??'').trim(), norm=v=>str(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const numeric=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
+const num=v=>numeric(v)===null?'—':Number(v).toLocaleString('es-MX',{maximumFractionDigits:3});
+const money=(v,c='MXN')=>numeric(v)===null?'—':Number(v).toLocaleString('es-MX',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2});
+const compare=(a,b)=>str(a).localeCompare(str(b),'es-MX',{numeric:true,sensitivity:'base'});
+const dateParts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Monterrey',year:'numeric',month:'2-digit',day:'2-digit'});
+function day(v){if(/^\d{4}-\d{2}-\d{2}$/.test(str(v)))return v;let d=new Date(v||NaN);if(!Number.isFinite(+d))return '';let x=Object.fromEntries(dateParts.formatToParts(d).map(p=>[p.type,p.value]));return x.year+'-'+x.month+'-'+x.day;}
+const date=v=>day(v)?day(v).split('-').reverse().join('/'):'—';
+const datetime=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('es-MX',{timeZone:'America/Monterrey',dateStyle:'short',timeStyle:'short'}):'—';
+const opt=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+'</option>';
+const value=v=>str(v)||'Sin dato';
+const tone=v=>{const n=norm(v);if(/cancel|rechaz|devoluci|agotad/.test(n))return 'red';if(/termin|complet|surtid|disponib|autorizad/.test(n))return 'green';if(/transito|proceso|almacen/.test(n))return 'blue';if(/program|cotizad|revis/.test(n))return 'purple';if(/parcial|pendient|por cotizar|bajo/.test(n))return 'amber';return 'neutral';};
+const badge=v=>'<span class="rp-badge rp-'+tone(v)+'">'+esc(v||'Sin dato')+'</span>';
+async function all(factory){let out=[];for(let off=0;;){const {data,error}=await factory().range(off,off+499);if(error)throw Error(error.message||error);if(!Array.isArray(data))throw Error('Respuesta inválida de la base de datos');out.push(...data);if(data.length<500)break;off+=data.length;}return out;}
+async function rpc(db,name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw Error(error.message||error);return data;}
+function total(rows,k){return rows.reduce((a,r)=>a+(numeric(r[k])??0),0);}
+function group(rows,key,metric='count'){const m=new Map();for(const r of rows){const k=value(typeof key==='function'?key(r):r[key]);if(!m.has(k))m.set(k,0);m.set(k,m.get(k)+(metric==='count'?1:(numeric(r[metric])??0)));}return [...m].map(([name,n])=>({name,n}));}
+function csvCell(v){if(typeof v==='number'&&Number.isFinite(v))return String(v);let s=String(v??'');if(/^[\s\u0000-\u001f]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function csv(name,cols,rows){const text='\ufeff'+[cols.map(c=>csvCell(c.label)).join(','),...rows.map(r=>cols.map(c=>csvCell(r[c.key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+const $=(p,s)=>p.querySelector(s);
+function detail(config,row){
+ const d=document.createElement('dialog');d.className='rp-detail';d.innerHTML='<header><h2>'+esc(config.detailTitle?config.detailTitle(row):row.folio||row.code||'Detalle')+'</h2><button type="button" data-close aria-label="Cerrar">×</button></header><dl>'+config.cols.map(c=>'<div><dt>'+esc(c.label)+'</dt><dd>'+esc(c.format?c.format(row[c.key],row):row[c.key]??'—')+'</dd></div>').join('')+'</dl>';
+ if(config.extra){const div=document.createElement('div');div.className='rp-detail-extra';div.innerHTML=config.extra(row);d.append(div);}
+ d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+}
+function mount(root,config){
+ let rows=[],filtered=[],page=1,per=15,seq=0,sort=config.sort||'',direction=-1,loaded=false,loading=false,err='',timer,configId=config.id||'report',filterDates=config.dates||[],groupKeys=config.groups||config.filters||[],metrics=config.metrics||[],defaultGroup=groupKeys[0]?.key||'',dateKey=filterDates[0]?.key||'';
+ root.classList.add('rp');
+ root.innerHTML='<div class="rp-head"><div><h2>'+esc(config.title)+'</h2><p>'+esc(config.note||'Filtra, selecciona una barra para desglosar y consulta los registros.')+'</p></div><div class="rp-tools"><button type="button" data-refresh>↻ Actualizar</button><button type="button" data-reset>Limpiar filtros</button><button type="button" class="rp-primary" data-export>↧ CSV / Excel</button></div></div><div class="rp-filters"><label class="rp-search">Buscar<input type="search" data-search placeholder="Busca cualquier dato…"></label>'+(filterDates.length?'<label>Fecha a consultar<select data-date>'+filterDates.map(d=>opt(d.key,d.label)).join('')+'</select></label><label>Periodo rápido<select data-period><option value="">Todo / personalizado</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="month">Este mes</option><option value="year">Este año</option></select></label><label>Desde<input type="date" data-from></label><label>Hasta<input type="date" data-to></label>':'')+(config.filters||[]).map(f=>'<label>'+esc(f.label)+'<select data-field="'+esc(f.key)+'"><option value="">Todos</option></select></label>').join('')+(!config.noCharts&&metrics.length?'<label>Medida<select data-metric>'+opt('count','Cantidad de registros')+metrics.map(m=>opt(m.key,m.label)).join('')+'</select></label>':'')+(!config.noCharts&&groupKeys.length?'<label>Agrupar por<select data-group>'+groupKeys.map(f=>opt(f.key,f.label)).join('')+'</select></label>':'')+'</div><div class="rp-status" role="status"></div><div class="rp-kpis"></div><div class="rp-charts"></div><div class="rp-results"></div>';
+ const status=$(root,'.rp-status'),results=$(root,'.rp-results'),charts=$(root,'.rp-charts'),kpis=$(root,'.rp-kpis');
+ const q=s=>$(root,s), field=k=>Array.from(root.querySelectorAll('[data-field]')).find(x=>x.dataset.field===k);
+ const val=s=>q(s)?.value||'';
+ function preset(key){const today=day(new Date());const [y,m,d]=today.split('-').map(Number);if(!key){q('[data-from]').value='';q('[data-to]').value='';}else{const end=new Date(Date.UTC(y,m-1,d));let start=new Date(end);if(key==='month')start=new Date(Date.UTC(y,m-1,1));else if(key==='year')start=new Date(Date.UTC(y,0,1));else start.setUTCDate(start.getUTCDate()-(Number(key)-1));q('[data-from]').value=start.toISOString().slice(0,10);q('[data-to]').value=today;}apply();}
+ function options(){for(const f of config.filters||[]){const e=field(f.key),old=e.value,vs=[...new Set(rows.map(r=>value(r[f.key])))].sort(compare);e.innerHTML=opt('','Todos')+vs.map(v=>opt(v,v)).join('');if(vs.includes(old))e.value=old;}}
+ function show(message){status.textContent=message||'';status.classList.toggle('rp-error',!!err);}
+ function apply(reset=true){
+  if(reset)page=1;if(loading||err||!loaded){results.innerHTML='';charts.innerHTML='';kpis.innerHTML='';return;}
+  const search=norm(val('[data-search]')),from=val('[data-from]'),to=val('[data-to]');dateKey=val('[data-date]')||dateKey;
+  if(from&&to&&from>to){show('La fecha inicial debe ser anterior o igual a la final.');results.innerHTML=charts.innerHTML=kpis.innerHTML='';filtered=[];return;}
+  filtered=rows.filter(r=>{const d=day(r[dateKey]);return (!from||(d&&d>=from))&&(!to||(d&&d<=to))&&(!search||norm([...(config.searchKeys||config.cols.map(c=>c.key)).map(k=>r[k]),r._search].join(' ')).includes(search))&&(config.filters||[]).every(f=>!field(f.key).value||field(f.key).value===value(r[f.key]));});
+  if(sort)filtered.sort((a,b)=>direction*(numeric(a[sort])!==null&&numeric(b[sort])!==null?Number(a[sort])-Number(b[sort]):compare(a[sort],b[sort])));
+  show(filtered.length.toLocaleString('es-MX')+' de '+rows.length.toLocaleString('es-MX')+' registros · '+(config.subtitle||'información disponible según tus permisos'));
+  drawKpis();drawCharts();drawTable();
+ }
+ function drawKpis(){const cards=[{label:config.countLabel||'Registros',value:num(filtered.length)},...(config.kpis?config.kpis(filtered):[])];kpis.innerHTML=cards.map(c=>'<article><span>'+esc(c.label)+'</span><strong>'+esc(c.value)+'</strong>'+(c.note?'<small>'+esc(c.note)+'</small>':'')+'</article>').join('');}
+ function drawCharts(){if(config.noCharts){charts.innerHTML='';return;}const metric=val('[data-metric]')||'count',key=val('[data-group]')||defaultGroup;const meta=metrics.find(m=>m.key===metric),fmt=meta?.format||num;
+  const items=key?group(filtered,key,metric).sort((a,b)=>Math.abs(b.n)-Math.abs(a.n)||compare(a.name,b.name)):[],serial=dateKey?group(filtered,r=>day(r[dateKey]).slice(0,7)||'Sin fecha',metric).sort((a,b)=>compare(a.name,b.name)):[],bar=(arr,title,kind)=>{const max=Math.max(1,...arr.map(a=>Math.abs(a.n)));const list=kind==='month'?arr.slice(-24):arr.slice(0,12);return '<article class="rp-chart"><h3>'+esc(title)+'</h3>'+(list.length?'<div class="rp-barlist">'+list.map(a=>'<button type="button" data-chart="'+kind+'" data-name="'+esc(a.name)+'" title="'+esc(a.name+' · '+fmt(a.n))+'"><span class="rp-barlabel">'+esc(a.name)+'</span><span class="rp-track"><i style="--bar:'+Math.max(a.n===0?0:2,Math.abs(a.n)/max*100).toFixed(2)+'%"></i></span><strong>'+esc(fmt(a.n))+'</strong></button>').join('')+'</div>':'<p class="rp-empty">Sin registros para graficar.</p>')+(arr.length>list.length?'<small>Se muestran '+list.length+' de '+arr.length+' grupos. Consulta todos en la tabla.</small>':'')+'</article>';};
+  charts.innerHTML=(key?bar(items,'Por '+(groupKeys.find(f=>f.key===key)?.label||key), 'group'):'')+(dateKey?bar(serial,'Evolución mensual','month'):'')+(config.secondary?bar(group(filtered,config.secondary.key,metric).sort((a,b)=>Math.abs(b.n)-Math.abs(a.n)),config.secondary.label,'secondary'):'');
+  charts.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>{let k=b.dataset.chart,v=b.dataset.name;if(k==='month'&&/^\d{4}-\d{2}$/.test(v)){const [year,month]=v.split('-').map(Number),last=new Date(Date.UTC(year,month,0)).getUTCDate();q('[data-from]').value=v+'-01';q('[data-to]').value=v+'-'+last;if(q('[data-period]'))q('[data-period]').value='';apply();}else{const target=field(k==='secondary'?config.secondary?.key:key);if(target){target.value=target.value===v?'':v;apply();}}});
+ }
+ function drawTable(){const pages=Math.max(1,Math.ceil(filtered.length/per));page=Math.max(1,Math.min(page,pages));const view=filtered.slice((page-1)*per,page*per);results.innerHTML='<div class="rp-table-head"><strong>Detalle · '+num(filtered.length)+'</strong><label>Por página <select data-per>'+[15,30,50].map(n=>'<option '+(per===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label></div><div class="rp-scroll"><table><thead><tr>'+config.cols.map(c=>'<th><button type="button" data-sort="'+esc(c.key)+'">'+esc(c.label)+(sort===c.key?(direction===1?' ↑':' ↓'):'')+'</button></th>').join('')+'<th>Acciones</th></tr></thead><tbody>'+view.map((r,i)=>'<tr>'+config.cols.map(c=>{const val=c.format?c.format(r[c.key],r):r[c.key];return '<td title="'+esc(val)+'">'+(c.badge?badge(val):esc(val??'—'))+'</td>';}).join('')+'<td class="rp-actions"><button type="button" data-detail="'+i+'">Ver</button>'+(config.action?'<button type="button" data-action="'+i+'" title="Vista previa PDF">👁 PDF</button>':'')+'</td></tr>').join('')+'</tbody></table>'+(view.length?'':'<p class="rp-empty">No hay registros que coincidan con los filtros.</p>')+'</div><div class="rp-pager"><button type="button" data-page="prev" '+(page===1?'disabled':'')+'>‹ Anterior</button><span>Página '+page+' de '+pages+'</span><button type="button" data-page="next" '+(page===pages?'disabled':'')+'>Siguiente ›</button><label>Ir a <input data-page-number type="number" min="1" max="'+pages+'" value="'+page+'"></label></div>';
+  results.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{const k=b.dataset.sort;direction=sort===k?-direction:1;sort=k;apply(false);});
+  results.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>detail(config,view[+b.dataset.detail]));results.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await config.action(view[+b.dataset.action]);}catch(e){alert('No se pudo abrir el PDF: '+e.message);}finally{b.disabled=false;}});
+  q('[data-per]').onchange=e=>{per=+e.target.value;page=1;drawTable();};results.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page+=b.dataset.page==='next'?1:-1;drawTable();});q('[data-page-number]').onchange=e=>{page=Number(e.target.value)||1;drawTable();};
+ }
+ async function reload(){const t=++seq;loading=true;err='';loaded=false;filtered=[];show('Cargando datos…');apply(false);q('[data-refresh]').disabled=true;try{const data=await config.load();if(t!==seq||!root.isConnected)return;rows=Array.isArray(data)?data:[];loaded=true;options();}catch(e){if(t!==seq)return;err=e.message||String(e);rows=[];show('No se pudo cargar: '+err);}finally{if(t===seq){loading=false;q('[data-refresh]').disabled=false;apply();if(err)show('No se pudo cargar: '+err);}}}
+ function fail(message){seq++;loading=false;loaded=false;rows=[];filtered=[];err=String(message||'No se pudieron cargar datos.');q('[data-refresh]').disabled=false;apply();show('No se pudo cargar: '+err);}
+ function setRows(data){seq++;loading=false;err='';loaded=true;rows=data||[];options();q('[data-refresh]').disabled=false;apply();}
+ root.querySelectorAll('select[data-field], [data-from], [data-to], [data-date], [data-metric], [data-group]').forEach(e=>e.onchange=()=>{if(e.matches('[data-from],[data-to]')&&q('[data-period]'))q('[data-period]').value='';apply();});
+ if(q('[data-period]'))q('[data-period]').onchange=e=>preset(e.target.value);
+ q('[data-search]').oninput=()=>{clearTimeout(timer);timer=setTimeout(apply,130);};
+ q('[data-reset]').onclick=()=>{root.querySelectorAll('[data-search],[data-from],[data-to],[data-field],[data-period]').forEach(e=>e.value='');apply();};
+ q('[data-export]').onclick=()=>{if(loading||!loaded||err)return;csv(configId,config.cols,filtered);};
+ q('[data-refresh]').onclick=reload;
+ if(config.auto!==false)reload();
+ return {reload,setRows,fail,getRows:()=>rows.slice(),getFiltered:()=>filtered.slice(),destroy(){seq++;clearTimeout(timer);root.replaceChildren();}};
+}
+window.GGReports15={esc,str,norm,day,date,datetime,num,money,compare,value,numeric,all,rpc,total,group,mount,csv,csvCell,badge};
+})();

@@ -5,7 +5,7 @@
   const db = window.ggSupabase;
 
   const paths = {
-    nomina: "nomina.html",
+    nomina: "nomina.html", operaciones: "operaciones.html",
     "embarques-rutas": "embarques-rutas.html", rutas: "rutas.html", // DISPATCH_ROUTES_V1
     tecnologias: "tecnologias.html",
     ventas: "ventas.html",
@@ -105,6 +105,13 @@
         throw Error("Inicia sesión nuevamente.");
       }
 
+      if(module==="operaciones"){
+        const [warehouse,dispatch]=await Promise.all([db.rpc("gg_module_access",{p_module:"almacen"}),db.rpc("gg_dispatch_can_manage")]);
+        if((!warehouse.error&&warehouse.data===true)||(!dispatch.error&&dispatch.data===true)){
+          window.location.assign(paths[module]);return;
+        }
+        denied(module,"Necesitas acceso a Almacén o Embarques. Solicítalo a Sistemas.",false);return;
+      }
       const {data,error} = module === "embarques-rutas" ? await db.rpc("gg_dispatch_can_manage") : module === "rutas" ? {data:true,error:null} : module === "nomina"
         ? await db.rpc("gg_payroll_can_manage")
         : module === "tecnologias"
