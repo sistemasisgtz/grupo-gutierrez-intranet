@@ -1176,11 +1176,11 @@
 
 
         const logoW =
-            57;
+            65;
 
 
         const logoH =
-            29;
+            35;
 
 
         doc.setFillColor(
@@ -1224,19 +1224,19 @@
 
                 logoX
                 +
-                2,
+                1.5,
 
                 logoY
                 +
-                2,
+                1.5,
 
                 logoW
                 -
-                4,
+                3,
 
                 logoH
                 -
-                4
+                3
 
             );
 
@@ -1272,7 +1272,7 @@
 
                 logoY
                 +
-                14.5,
+                logoH / 2 + 1.5,
 
                 {
                     align:
@@ -1289,7 +1289,7 @@
         let overflowCompany = [];
         let overflowDocument = [];
         const remission = data.kind === "REMISIÓN";
-        const rightCardWidth=73;
+        const rightDocumentWidth=60;
         const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN" || data.kind === "ORDEN DE COMPRA";
         if (commercial) {
             const x = logoX + logoW + 5;
@@ -1300,7 +1300,7 @@
             const kindW = doc.getTextWidth(text(data.kind));
             doc.setFontSize(9.5);
             const folioW = doc.getTextWidth(text(data.folio));
-            const maxW = Math.max(20, right - (remission?rightCardWidth:Math.max(32, kindW, folioW)) - 4 - x);
+            const maxW = Math.max(20, right - (remission?rightDocumentWidth:Math.max(32, kindW, folioW)) - 4 - x);
             doc.setFontSize(11.7);
             doc.setTextColor(...C.text);
             const nameLines = wrapPreservingBreaks(doc, data.company?.name || "EMPRESA", maxW);
@@ -1408,7 +1408,7 @@
         }
 
         if(remission){
-            const result=drawRemissionDocumentHeader(doc,l,data,rightCardWidth,logoY);
+            const result=drawRemissionDocumentHeader(doc,l,data,rightDocumentWidth,logoY);
             headerRuleY=Math.max(headerRuleY,result.bottom+1.8);
             overflowDocument=result.overflow;
         }else{
@@ -1527,7 +1527,7 @@
                 "DATOS DE LA EMPRESA · CONTINUACIÓN", overflowCompany.join("\n"));
         }
         if(overflowDocument.length){
-            nextY=drawLongTextSection(doc,l,data,nextY,"DATOS DEL DOCUMENTO · CONTINUACIÓN",overflowDocument.join("\n"));
+            nextY=drawUnboxedDocumentContinuation(doc,l,data,nextY,overflowDocument);
         }
         return nextY;
 
@@ -1856,7 +1856,14 @@
         }
 
 
-        if(data.kind==="REMISIÓN")return drawRemissionClientCard(doc,l,data,y,left);
+        if(data.kind==="REMISIÓN"){
+            const delivery=[
+                ["Recibe",text(data.deliveryRecipient).trim()||"—"],
+                ["Dirección de entrega",text(data.deliveryAddress).trim()||"—"]
+            ];
+            return drawTwoCards(doc,l,data,y,"DATOS DEL CLIENTE",left,
+                "DATOS DE ENTREGA",delivery,{equalWidth:true});
+        }
 
         // IMPORTANTE:
         // NO mostramos usuario ni correo del creador.
@@ -2099,8 +2106,8 @@
         for(const row of rows){drawMeasuredRow(doc,row,x,baseline);baseline+=row.height;}
         return h;
     }
-    function drawTwoCards(doc,l,data,y,leftTitle,leftEntries,rightTitle,rightEntries){
-        const gap=3,leftW=116,rightW=l.contentWidth-leftW-gap;
+    function drawTwoCards(doc,l,data,y,leftTitle,leftEntries,rightTitle,rightEntries,options={}){
+        const gap=3,leftW=options.equalWidth?(l.contentWidth-gap)/2:116,rightW=l.contentWidth-leftW-gap;
         const left=cardRows(doc,leftEntries,leftW),right=cardRows(doc,rightEntries,rightW);
         const height=Math.max(cardHeight(left),cardHeight(right));
         if(height>l.contentBottom-21){
@@ -2112,60 +2119,53 @@
         drawInfoCard(doc,l.margin+leftW+gap,y,rightW,rightTitle,right);
         return y+height+2.2;
     }
+    // GG PDF V14: cabecera de remisión sin marcos. Los datos de entrega
+    // se imprimen exclusivamente en su propia tarjeta junto a los del cliente.
     function drawRemissionDocumentHeader(doc,l,data,width,y){
         const entries=[["Fecha",s.date(data.date)],["Agente",data.agent||"—"]];
         if(data.source)entries.push(["Cotización",data.source]);
-        if(data.deliveryRecipient)entries.push(["Recibe",data.deliveryRecipient]);
-        if(data.deliveryAddress)entries.push(["Dirección de entrega",data.deliveryAddress]);
-        const x=l.width-l.margin-width;
-        doc.setFont('helvetica','bold');doc.setFontSize(8.5);
-        const folioLines=wrapPreservingBreaks(doc,data.folio,width-4);
-        // Las referencias normales caben arriba. Un texto extraordinariamente largo
-        // continúa inmediatamente bajo la cabecera, sin perder contenido.
-        const visibleFolio=folioLines.slice(0,4);
-        const headH=6.4+visibleFolio.length*3.4;
-        const rows=cardRows(doc,entries,width),kept=[],overflow=[];
-        let h=headH+CARD_BODY_PAD+.9;
-        if(folioLines.length>4)overflow.push("Folio: "+folioLines.slice(4).join(" "));
-        rows.forEach((row,i)=>{
-            if(!overflow.length&&h+row.height<=78){kept.push(row);h+=row.height;}
-            else overflow.push(entries[i][0]+": "+text(entries[i][1]));
-        });
-        drawCardFrame(doc,x,y,width,h,headH);
-        doc.setFont('helvetica','bold');doc.setFontSize(10.6);doc.setTextColor(...C.navy);
-        doc.text("REMISIÓN",x+2,y+4.65);
-        doc.setFontSize(8.5);doc.setTextColor(...C.steel);
-        visibleFolio.forEach((line,i)=>doc.text(line,x+2,y+8.15+i*3.4));
-        let baseline=y+headH+CARD_BODY_PAD+1.05;
-        for(const row of kept){drawMeasuredRow(doc,row,x,baseline);baseline+=row.height;}
-        return {bottom:y+h,overflow};
+        const right=l.width-l.margin;
+        const bottomLimit=y+68;
+        let baseline=y+5;
+        const overflow=[];
+        doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(...C.navy);
+        doc.text("REMISIÓN",right,baseline,{align:"right"});
+        baseline+=5.5;
+        doc.setFontSize(9.5);doc.setTextColor(...C.steel);
+        const folio=wrapPreservingBreaks(doc,data.folio,width);
+        for(let i=0;i<folio.length;i++){
+            if(baseline>bottomLimit){overflow.push("Folio: "+folio.slice(i).join(" "));break;}
+            doc.text(folio[i],right,baseline,{align:"right"});baseline+=3.8;
+        }
+        doc.setFontSize(7.05);doc.setTextColor(...C.text);
+        for(const [label,value] of entries){
+            const entry=label+": "+text(value);
+            const lines=wrapPreservingBreaks(doc,entry,width);
+            if(overflow.length||baseline+(lines.length-1)*CARD_STEP>bottomLimit){
+                overflow.push(entry);continue;
+            }
+            for(const line of lines){doc.text(line,right,baseline,{align:"right"});baseline+=CARD_STEP;}
+            baseline+=.35;
+        }
+        return {bottom:baseline,overflow};
     }
-    function drawRemissionClientCard(doc,l,data,y,entries){
-        if(!entries.length)return y;
-        if(entries.length===1){
-            const rows=cardRows(doc,entries,l.contentWidth),height=cardHeight(rows);
-            if(height>l.contentBottom-21)return drawLongTextSection(doc,l,data,y,"DATOS DEL CLIENTE",entries.map(([k,v])=>k+": "+text(v)).join("\n"));
-            if(y+height>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
-            drawInfoCard(doc,l.margin,y,l.contentWidth,"DATOS DEL CLIENTE",rows);
-            return y+height+2.2;
+    function drawUnboxedDocumentContinuation(doc,l,data,y,entries){
+        let caption=true;
+        for(const entry of entries){
+            doc.setFont("helvetica","bold");doc.setFontSize(7.05);
+            const lines=wrapPreservingBreaks(doc,entry,l.contentWidth);
+            for(const line of lines){
+                if(y+9>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);caption=true;}
+                if(caption){
+                    doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(...C.navy);
+                    doc.text("DATOS DEL DOCUMENTO · CONTINUACIÓN",l.margin,y+2.5);
+                    y+=4;caption=false;
+                }
+                doc.setFont("helvetica","bold");doc.setFontSize(7.05);doc.setTextColor(...C.text);
+                doc.text(line,l.margin,y+2.5);y+=CARD_STEP;
+            }
         }
-        const w=l.contentWidth/2;
-        const rows=cardRows(doc,entries,w);
-        const pairs=[];
-        for(let i=0;i<rows.length;i+=2)pairs.push([rows[i],rows[i+1],Math.max(rows[i].height,rows[i+1]?.height||0)]);
-        const h=CARD_TITLE_H+CARD_BODY_PAD+.9+pairs.reduce((sum,p)=>sum+p[2],0);
-        if(h>l.contentBottom-21)return drawLongTextSection(doc,l,data,y,"DATOS DEL CLIENTE",entries.map(([k,v])=>k+": "+text(v)).join("\n"));
-        if(y+h>l.contentBottom){doc.addPage();y=drawContinuationHeader(doc,l,data);}
-        drawCardFrame(doc,l.margin,y,l.contentWidth,h);
-        doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...C.navy);
-        doc.text("DATOS DEL CLIENTE",l.margin+1.7,y+3.45);
-        let baseline=y+CARD_TITLE_H+CARD_BODY_PAD+1.05;
-        for(const [a,b,height] of pairs){
-            drawMeasuredRow(doc,a,l.margin,baseline);
-            if(b)drawMeasuredRow(doc,b,l.margin+w,baseline);
-            baseline+=height;
-        }
-        return y+h+2.2;
+        return y+2;
     }
 
     // =========================================================
