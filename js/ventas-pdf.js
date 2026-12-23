@@ -691,11 +691,9 @@
         }
 
 
-        const {data: shipping,error: shippingError}=await s.db.rpc('gg_ship_sales_status',{p_ids:[id]});
-        if(shippingError)throw shippingError;
         return await renderPurchaseOrderPdf(
 
-            {...order,status:shipping?.[id]||'unknown'},
+            order,
 
             items
             ||
@@ -954,8 +952,8 @@
 
             companyDetails: window.GGSalesPlus ? GGSalesPlus.companyDetails(null, order.company_id, order.company_snapshot) : (order.shipping_company_details || order.company_snapshot?.company_details || ""),
 
-            status:
-                order.status
+            date: order.order_date,
+            agent: order.agent_snapshot
 
         };
 
@@ -981,14 +979,6 @@
                 logo
 
             );
-
-        if (order.pickup_address) {
-            y = drawCompactNote(
-                doc, l, data, y,
-                "DIRECCIÓN DE RECOGER",
-                order.pickup_address
-            );
-        }
 
         y =
             drawPurchaseOrderInfo(
@@ -1079,30 +1069,6 @@
                 y
 
             );
-
-
-        if (
-            order.instructions
-        ) {
-
-            y =
-                drawLongTextSection(
-
-                    doc,
-
-                    l,
-
-                    data,
-
-                    y,
-
-                    "INSTRUCCIONES",
-
-                    order.instructions
-
-                );
-
-        }
 
 
         // Firma manuscrita: se reserva espacio al final, sin invadir instrucciones ni totales.
@@ -1288,7 +1254,7 @@
         let headerRuleY = logoY + logoH + 2;
         let overflowCompany = [];
         let overflowDocument = [];
-        const remission = data.kind === "REMISIÓN";
+        const unboxedDocument = data.kind === "REMISIÓN" || data.kind === "ORDEN DE COMPRA";
         const rightDocumentWidth=60;
         const commercial = data.kind === "COTIZACIÓN" || data.kind === "REMISIÓN" || data.kind === "ORDEN DE COMPRA";
         if (commercial) {
@@ -1300,7 +1266,7 @@
             const kindW = doc.getTextWidth(text(data.kind));
             doc.setFontSize(9.5);
             const folioW = doc.getTextWidth(text(data.folio));
-            const maxW = Math.max(20, right - (remission?rightDocumentWidth:Math.max(32, kindW, folioW)) - 4 - x);
+            const maxW = Math.max(20, right - (unboxedDocument?rightDocumentWidth:Math.max(32, kindW, folioW)) - 4 - x);
             doc.setFontSize(11.7);
             doc.setTextColor(...C.text);
             const nameLines = wrapPreservingBreaks(doc, data.company?.name || "EMPRESA", maxW);
@@ -1407,8 +1373,8 @@
             );
         }
 
-        if(remission){
-            const result=drawRemissionDocumentHeader(doc,l,data,rightDocumentWidth,logoY);
+        if(unboxedDocument){
+            const result=drawUnboxedDocumentHeader(doc,l,data,rightDocumentWidth,logoY);
             headerRuleY=Math.max(headerRuleY,result.bottom+1.8);
             overflowDocument=result.overflow;
         }else{
@@ -2001,37 +1967,12 @@
         ];
 
 
-        // IMPORTANTE:
-        // NO mostramos correo del usuario creador.
-
-        const right = [
-
-            [
-                "Fecha",
-
-                s.date(
-                    order.order_date
-                )
-            ],
-
-            [
-                "Agente",
-
-                order.agent_snapshot
-                ||
-                "—"
-            ],
-
-            [
-                "Estatus",
-
-                statusLabel(
-                    order.status
-                )
-            ]
-
+        // Los datos del documento (fecha y agente) ya van en la cabecera.
+        // En la tarjeta derecha quedan exclusivamente los datos logísticos.
+        const right=[
+            ["Dirección de recoger",text(order.pickup_address).trim()||"—"]
         ];
-
+        if(text(order.instructions).trim())right.push(["Instrucciones",order.instructions]);
 
         return drawTwoCards(
 
@@ -2058,9 +1999,11 @@
 
             left,
 
-            "DATOS DE LA ORDEN",
+            "DATOS DE ENTREGA",
 
-            right
+            right,
+
+            {equalWidth:true}
 
         );
 
@@ -2119,9 +2062,9 @@
         drawInfoCard(doc,l.margin+leftW+gap,y,rightW,rightTitle,right);
         return y+height+2.2;
     }
-    // GG PDF V14: cabecera de remisión sin marcos. Los datos de entrega
-    // se imprimen exclusivamente en su propia tarjeta junto a los del cliente.
-    function drawRemissionDocumentHeader(doc,l,data,width,y){
+    // GG PDF V17: cabeceras de remisión y ODC sin marcos ni estatus.
+    // La dirección y las instrucciones de entrega van en sus propias tarjetas.
+    function drawUnboxedDocumentHeader(doc,l,data,width,y){
         const entries=[["Fecha",s.date(data.date)],["Agente",data.agent||"—"]];
         if(data.source)entries.push(["Cotización",data.source]);
         const right=l.width-l.margin;
@@ -2129,7 +2072,7 @@
         let baseline=y+5;
         const overflow=[];
         doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(...C.navy);
-        doc.text("REMISIÓN",right,baseline,{align:"right"});
+        doc.text(data.kind,right,baseline,{align:"right"});
         baseline+=5.5;
         doc.setFontSize(9.5);doc.setTextColor(...C.steel);
         const folio=wrapPreservingBreaks(doc,data.folio,width);

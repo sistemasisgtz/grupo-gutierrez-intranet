@@ -299,6 +299,11 @@
         bubbles: true
       })
     );
+    // Las cantidades derivadas se restauran juntas: sincroniza el check, orden
+    // de partidas y resumen sin rellenar ni modificar el borrador recuperado.
+    if(config.prefix==="rq"){
+      form.querySelector("[data-rq-qty]")?.dispatchEvent(new Event("input",{bubbles:true}));
+    }
     // Los campos del borrador se restauran mediante asignación directa.
     window.GGSalesV5?.refreshLiveTotals?.(form);
   }

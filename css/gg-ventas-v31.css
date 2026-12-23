@@ -106,3 +106,10 @@
 .gg13-live-totals .gg13-total-label,.gg13-live-totals .gg13-total-value{border-top:1px solid var(--line);padding-top:5px;font-weight:800}
 .gg13-live-totals .gg13-invalid{flex-basis:100%;text-align:right;color:#e59b44;font-size:11px}
 @media(max-width:480px){.sales-doc-totals.gg13-live-totals>div{width:100%}}
+
+/* GG V17 · Surtido completo desde cotización */
+#salesRQForm .gg17-fill-head{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:8px 14px;margin:0 0 9px;align-items:center}
+#salesRQForm .gg17-fill-toggle{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface2);color:inherit;cursor:pointer;font-size:13px;font-weight:700}
+#salesRQForm .gg17-fill-toggle input{width:18px;min-height:18px;height:18px;margin:0;accent-color:#2b9a84;cursor:pointer}
+#salesRQForm .gg17-fill-toggle:has(input:disabled){opacity:.55;cursor:not-allowed}
+#salesRQForm .gg17-fill-head>small{font-size:12px;color:var(--muted)}

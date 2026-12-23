@@ -537,6 +537,15 @@ async function openFromQuote(
 
                 </div>
 
+                <div class="sales-lines-head gg17-fill-head">
+                    <label class="sales-toggle gg17-fill-toggle">
+                        <input type="checkbox" data-rq-fill-all
+                            aria-label="Surtir todas las cantidades pendientes">
+                        Surtir todo lo pendiente
+                    </label>
+                    <small>Completa las cantidades disponibles; puedes ajustarlas después.</small>
+                </div>
+
                 <div class="sales-table-wrap">
 
                     <table class="sales-table">
@@ -561,10 +570,10 @@ async function openFromQuote(
                                     item.quote_item_id
                                 );
 
-                                const max=
-                                    Number(item.pending_quantity||0)
-                                    +
-                                    Number(old?.quantity||0);
+                                // Disponible restante más la cantidad de esta remisión al editar.
+                                const max=Math.max(0,Math.round(
+                                    (Number(item.pending_quantity||0)+Number(old?.quantity||0))*1000
+                                )/1000);
 
                                 return `
                                     <tr
@@ -637,6 +646,7 @@ async function openFromQuote(
             </button>
         `,
         onOpen:root=>{
+            bindFulfillAll(root.querySelector("#salesRQForm"));
             GGSalesV5.bindPreview(root,"salesRQForm",()=>GGSalesV5.remissionDraft(existing,quote,collectFromQuote()));
             root.querySelector("[data-close]").onclick=s.closeModal;
 
@@ -654,6 +664,40 @@ async function openFromQuote(
             });
         }
     });
+}
+
+// GG V17: completar de una vez las cantidades disponibles sin bloquear la captura manual.
+function bindFulfillAll(form){
+    const check=form?.querySelector("[data-rq-fill-all]");
+    if(!check)return;
+    const inputs=()=>Array.from(form.querySelectorAll("[data-rq-qty]"));
+    const available=input=>{
+        const max=Number(input.max);
+        return Number.isFinite(max)&&max>0?max:0;
+    };
+    function sync(){
+        const rows=inputs();
+        check.disabled=!rows.some(input=>available(input)>0);
+        check.checked=!check.disabled&&rows.every(input=>
+            input.value!==""&&Number(input.value)===available(input));
+    }
+    check.addEventListener("change",()=>{
+        // Desmarcar no borra la captura; marcar completa lo que faltaba.
+        if(!check.checked)return;
+        let changed=null;
+        for(const input of inputs()){
+            const next=String(available(input));
+            if(input.value!==next){input.value=next;changed??=input;}
+        }
+        // Todas las asignaciones primero, un evento después: los totales, orden
+        // y borrador ven el estado completo y no recalculan por cada partida.
+        if(changed)changed.dispatchEvent(new Event("input",{bubbles:true}));
+        sync();
+    });
+    const onEdit=event=>{if(event.target.matches?.("[data-rq-qty]"))sync();};
+    form.addEventListener("input",onEdit);
+    form.addEventListener("change",onEdit);
+    sync();
 }
 
 function collectFromQuote(){
